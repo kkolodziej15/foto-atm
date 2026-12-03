@@ -95,8 +95,9 @@ code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;back
 
 .filters{display:flex;gap:8px;margin-bottom:12px}
 .filters input{flex:1}
-input[type=search],input[type=number],select,textarea{min-width:0;max-width:100%;min-height:48px;padding:10px 18px;border:1.5px solid var(--field);border-radius:var(--radius-pill);background:var(--card);color:var(--ink);font:400 16px/23px var(--font)}
+input[type=search],input[type=number],input[type=text],select,textarea{min-width:0;max-width:100%;min-height:48px;padding:10px 18px;border:1.5px solid var(--field);border-radius:var(--radius-pill);background:var(--card);color:var(--ink);font:400 16px/23px var(--font)}
 select{padding-right:14px}
+.dlg input[type=text]{width:100%;box-sizing:border-box}
 textarea{width:100%;min-height:140px;border-radius:var(--radius-card);padding:12px 16px}
 .card select,.card input{width:100%}
 .filters select{flex:0 0 auto}
@@ -119,7 +120,8 @@ textarea{width:100%;min-height:140px;border-radius:var(--radius-card);padding:12
 .lrow .txt{min-width:0}
 .lrow .txt b,.lrow .txt small{overflow-wrap:anywhere;white-space:normal;overflow:visible;text-overflow:clip}
 .ldel{flex:none;width:56px;border:0;border-radius:var(--radius-card);background:var(--card);color:var(--danger);display:grid;place-items:center;cursor:pointer}
-.ldel svg{width:22px;height:22px}
+.ldel svg,.lren svg{width:22px;height:22px}
+.lren{flex:none;width:48px;border:0;border-radius:var(--radius-card);background:var(--card);color:var(--ink);display:grid;place-items:center;cursor:pointer}
 .list svg{font-size:16px;color:var(--accent-icon)}
 #more{width:100%;margin-top:10px}
 
@@ -354,8 +356,9 @@ progress{width:100%;height:10px;accent-color:var(--accent)}
     <label>Dodaj do
       <select id="imTarget"></select>
     </label>
-    <label id="imNameBox">Nazwa nowej listy
-      <input type="text" id="imName" maxlength="80" autocomplete="off">
+    <p class="hint hidden" id="imHint"></p>
+    <label id="imNameBox">Tytuł nowej listy
+      <input type="text" id="imTitle" name="list-title" maxlength="80" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="done">
     </label>
     <label>Arkusz <select id="imSheet"></select></label>
     <label class="chk"><input type="checkbox" id="imHdr" checked>Pierwszy wiersz to nagłówki kolumn</label>
@@ -520,7 +523,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const APP_VERSION = '1.12';
+const APP_VERSION = '1.13';
 const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const DEF = {maxDim: 2048, quality: 0.85, structure: 'folders', partMB: IOS ? 200 : 400,
@@ -556,6 +559,7 @@ function openDB() {
     };
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
+    r.onblocked = () => toast('Zamknij inne okna lub karty z tą aplikacją, żeby dokończyć aktualizację danych.', true);
   });
 }
 const num = it => it.num ?? it.id;
@@ -570,7 +574,7 @@ async function allLists() {
 // pozycje z wcześniejszych wersji trafiają do pierwszej listy
 async function migrateLists() {
   const orphans = (await allItems()).filter(i => !i.list);
-  if (!orphans.length) return;
+  if (!orphans.length) return null;
   const old = await rq(db.transaction('meta').objectStore('meta').get('xlsx'));
   const L = {id: 'L1', name: old && old.name ? old.name.replace(/\.[^.]+$/, '') : 'Lista 1', created: Date.now(), updated: Date.now()};
   const tx = db.transaction(['items', 'lists', 'meta'], 'readwrite');
@@ -578,6 +582,7 @@ async function migrateLists() {
   for (const it of orphans) { it.list = L.id; tx.objectStore('items').put(it); }
   if (old) { tx.objectStore('meta').put(Object.assign({}, old, {k: 'xlsx:' + L.id})); tx.objectStore('meta').delete('xlsx'); }
   await txDone(tx);
+  return L;
 }
 async function deleteList(id) {
   const keys = (await allItems(id)).map(i => i.id);
@@ -838,6 +843,7 @@ async function renderHome() {
     return `<li class="lrow"><a href="#/list/${encodeURIComponent(l.id)}" class="${b.d ? 'hasdmg' : b.ph ? 'done' : ''}"><i class="dot"></i>` +
       `<span class="txt"><b>${esc(l.name)}</b><small>${b.n} pozycji · ${b.ph} zdjęć · import ${new Date(l.updated || l.created).toLocaleDateString('pl-PL')}</small></span>` +
       `<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></a>` +
+      `<button class="lren" type="button" data-id="${esc(l.id)}" aria-label="Zmień nazwę listy ${esc(l.name)}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>` +
       `<button class="ldel" type="button" data-id="${esc(l.id)}" aria-label="Usuń listę ${esc(l.name)}"><svg class="i"><use href="#i-trash"/></svg></button></li>`;
   }).join('');
   const none = !lists.length;
@@ -850,6 +856,15 @@ async function renderHome() {
   updateBackupWarn();
 }
 $('#lists').addEventListener('click', async e => {
+  const rb = e.target.closest('.lren');
+  if (rb) {
+    const L0 = lists.find(l => l.id === rb.dataset.id); if (!L0) return;
+    const nn = (prompt('Nowa nazwa listy:', L0.name) || '').trim();
+    if (!nn || nn === L0.name) return;
+    try { const tx = db.transaction('lists', 'readwrite'); tx.objectStore('lists').put(Object.assign({}, L0, {name: nn})); await txDone(tx); await renderHome(); }
+    catch (err) { toast('Nie udało się zmienić nazwy: ' + err.message, true); }
+    return;
+  }
   const b = e.target.closest('.ldel'); if (!b) return;
   const id = b.dataset.id, L = lists.find(l => l.id === id); if (!L) return;
   const its = await allItems(id), ph = its.reduce((x, i) => x + (i.n || 0), 0);
@@ -1156,7 +1171,7 @@ window.addEventListener('hashchange', route);
 let wb = null, wbBuf = null, wbName = '', importTarget = '', lists = [];
 $('#importBtn').addEventListener('click', () => { importTarget = ''; $('#xlsIn').click(); });
 $('#importListBtn').addEventListener('click', () => { importTarget = curList || ''; $('#xlsIn').click(); });
-$('#imTarget').addEventListener('change', () => $('#imNameBox').classList.toggle('hidden', !!$('#imTarget').value));
+$('#imTarget').addEventListener('change', () => { $('#imNameBox').classList.toggle('hidden', !!$('#imTarget').value); $('#imHint').classList.add('hidden'); });
 function sheetRows(name) {
   const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], {header: 1, raw: false, defval: ''});
   return rows.map(r => r.map(v => String(v ?? '').trim()));
@@ -1219,10 +1234,26 @@ $('#xlsIn').addEventListener('change', async e => {
   const same = lists.find(l => l.name.toLowerCase() === base.toLowerCase());
   const pre = importTarget || (same ? same.id : '');
   $('#imTarget').innerHTML = '<option value="">Nowa lista</option>' + lists.map(l => `<option value="${esc(l.id)}"${l.id === pre ? ' selected' : ''}>Uaktualnij: ${esc(l.name)}</option>`).join('');
-  $('#imName').value = base;
+  $('#imTitle').value = base;
   $('#imNameBox').classList.toggle('hidden', !!pre);
   $('#imSheet').innerHTML = wb.SheetNames.map(n => `<option>${esc(n)}</option>`).join('');
   imRender(false);
+  $('#imHint').classList.add('hidden');
+  if (!pre) {
+    // jeśli plik zawiera numery już znane z którejś listy, domyślnie ją uaktualnij (np. dane sprzed wprowadzenia list)
+    const {rows, hdr} = imState(), kc = +$('#imKey').value;
+    const keys = (hdr ? rows.slice(1) : rows).map(r => r[kc]).filter(Boolean);
+    const known = {};
+    for (const it of await allItems()) (known[it.list] = known[it.list] || new Set()).add(num(it));
+    let best = null, bestN = 0;
+    for (const l of lists) { const n = keys.filter(k => (known[l.id] || new Set()).has(k)).length; if (n > bestN) { best = l; bestN = n; } }
+    if (best && bestN >= Math.max(1, keys.length * 0.3)) {
+      $('#imTarget').value = best.id;
+      $('#imNameBox').classList.add('hidden');
+      $('#imHint').textContent = `W pliku jest ${bestN} z ${keys.length} numerów, które już masz na liście „${best.name}”, więc wybrałem jej uaktualnienie (zdjęcia zostaną). Jeśli to inny zestaw, zmień na „Nowa lista”.`;
+      $('#imHint').classList.remove('hidden');
+    }
+  }
   $('#importDlg').returnValue = '';
   $('#importDlg').showModal();
 });
@@ -1240,7 +1271,7 @@ $('#importDlg').addEventListener('close', async () => {
     lists = await allLists();
     let L = lists.find(l => l.id === $('#imTarget').value);
     if (L) L.updated = Date.now();
-    else L = {id: 'l' + Date.now().toString(36), name: $('#imName').value.trim() || 'Lista', created: Date.now(), updated: Date.now()};
+    else L = {id: 'l' + Date.now().toString(36), name: $('#imTitle').value.trim() || 'Lista', created: Date.now(), updated: Date.now()};
     items = await allItems(L.id);
     const existing = new Map(items.map(i => [num(i), i]));
     let order = items.reduce((m, i) => Math.max(m, i.order), -1);
@@ -1676,13 +1707,14 @@ document.addEventListener('click', e => { if (e.target.closest('[data-tpl]')) ge
   try { db = await openDB(); }
   catch (e) { document.querySelector('main').innerHTML = '<p class="nothing">Ta przeglądarka nie pozwala zapisywać danych (IndexedDB). Otwórz aplikację w Chrome, poza trybem incognito.</p>'; return; }
   fillDmgSelect();
-  await migrateLists();
+  const migrated = await migrateLists();
   await purgeDeleted();
   try {
     const last = JSON.parse(localStorage.getItem('atmLast') || 'null');
     if (!location.hash && last && Date.now() - last.t < 12 * 3600e3 && /^#\/(item|list)\//.test(last.h)) location.replace(last.h);
   } catch (e) {}
   await route();
+  if (migrated) alert(`Aplikacja ma teraz listy Excela na ekranie głównym.\n\nTwoje dotychczasowe pozycje i zdjęcia są na liście „${migrated.name}”. Nic nie zostało usunięte. Nazwę listy zmienisz ołówkiem przy niej.`);
   if (!tutorialSeen()) openTutorial();
   initPwa();
   if (STANDALONE) askPersist();
