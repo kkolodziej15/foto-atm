@@ -129,6 +129,15 @@ textarea{width:100%;min-height:140px;border-radius:var(--radius-card);padding:12
 .info div{display:flex;gap:12px;font-size:15px;line-height:22px}
 .info .k{min-width:84px;color:var(--ink-muted)}
 .info .v{color:var(--ink);font-weight:500}
+.notes{display:grid;gap:12px}
+.notes textarea{width:100%;box-sizing:border-box;margin-top:6px;padding:10px 12px;font:inherit;font-size:16px;color:inherit;background:var(--card-2);border:1px solid var(--field);border-radius:var(--radius-md);resize:vertical}
+.exxls{display:grid;gap:6px}
+.signs{display:grid;gap:10px}
+.sign{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px;align-items:end}
+.sign b{align-self:center;font-weight:500}
+.sign label{display:grid;gap:4px;font-size:13px;color:var(--ink-muted)}
+.sign select{min-height:44px;font-size:16px}
+.sign select:disabled{opacity:.4}
 .dmgbar{display:grid;gap:10px;transition:background .3s}
 .dmgbar.on{background:var(--danger-bg)}
 .dmgbar .row1{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
@@ -270,11 +279,17 @@ progress{width:100%;height:10px;accent-color:var(--accent)}
       </div>
       <p class="hint" id="dmgHelp">Włącz przed zrobieniem zdjęcia, jeśli bankomat jest uszkodzony. Nazwa pliku będzie zawierać rodzaj uszkodzenia.</p>
     </div>
-    <div class="card dmgbar on" id="seqBar">
+    <div class="card dmgbar" id="seqBar">
       <div class="row1">
         <label for="seqSel" style="font-weight:500">Numer w nazwie</label>
         <select id="seqSel" aria-label="Numer w nazwie pliku"></select>
       </div>
+    </div>
+    <div class="card notes" id="notesCard">
+      <label class="nlbl">Uwagi
+        <textarea id="itNotes" rows="3" placeholder="Wpisz uwagi do tej pozycji"></textarea>
+      </label>
+      <div class="signs" id="signs"></div>
     </div>
     <div class="shoot">
       <label class="btn big" id="camLbl"><svg class="i"><use href="#i-camera"/></svg><span id="camTxt">Zrób zdjęcie</span><input type="file" id="camIn" accept="image/*" capture="environment" hidden></label>
@@ -329,6 +344,10 @@ progress{width:100%;height:10px;accent-color:var(--accent)}
     </label>
     <label class="chk"><input type="checkbox" id="exNumFolder">Zdjęcia oznaczone „Sam numer” w osobnym folderze „Numery”</label>
     <label class="chk"><input type="checkbox" id="exOnlyNew">Tylko zdjęcia zrobione od ostatniego eksportu</label>
+    <div class="exxls">
+      <button class="btn line" type="button" id="exXlsx">Eksportuj Excel z uwagami i znakami</button>
+      <span class="hint">Oddaje zaimportowany plik .xlsx z kolumną „Uwagi (apka)”. Znak oznaczony „nie ma” jest czyszczony, a znak, który „nie działa”, dostaje żółte tło. Kolumny w Excelu muszą się nazywać „Znak 1”, „Znak 2”, „Znak 3”.</span>
+    </div>
     <div id="exProg" class="hidden"><progress max="100" value="0"></progress><p class="hint" id="exProgTxt"></p><div id="exShare" class="shares"></div></div>
     <div class="actions">
       <button class="btn line" value="cancel" id="exClose">Zamknij</button>
@@ -438,7 +457,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const APP_VERSION = '1.5';
+const APP_VERSION = '1.6';
 const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const DEF = {maxDim: 2048, quality: 0.85, structure: 'folders', partMB: IOS ? 200 : 400,
@@ -459,13 +478,16 @@ const txDone = tx => new Promise((res, rej) => {
 });
 function openDB() {
   return new Promise((res, rej) => {
-    const r = indexedDB.open('atm-foto', 1);
-    r.onupgradeneeded = () => {
+    const r = indexedDB.open('atm-foto', 2);
+    r.onupgradeneeded = e => {
       const d = r.result;
-      d.createObjectStore('items', {keyPath: 'id'});
-      const p = d.createObjectStore('photos', {keyPath: 'pid', autoIncrement: true});
-      p.createIndex('byItem', 'itemId');
-      p.createIndex('byTs', 'ts');
+      if (e.oldVersion < 1) {
+        d.createObjectStore('items', {keyPath: 'id'});
+        const p = d.createObjectStore('photos', {keyPath: 'pid', autoIncrement: true});
+        p.createIndex('byItem', 'itemId');
+        p.createIndex('byTs', 'ts');
+      }
+      if (e.oldVersion < 2) d.createObjectStore('meta', {keyPath: 'k'});
     };
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
@@ -710,6 +732,43 @@ $('#seqSel').addEventListener('change', updateNextName);
 $('#dmgOn').addEventListener('change', updateCamBtn);
 $('#dmgType').addEventListener('change', () => { $('#dmgOn').checked = true; updateCamBtn(); });
 
+const SIGN_OPT = '<option value="">—</option><option value="y">Tak</option><option value="n">Nie</option>';
+$('#signs').innerHTML = [1, 2, 3].map(k => `<div class="sign"><b>Znak ${k}</b>` +
+  `<label>Czy jest?<select data-s="${k}" data-f="has">${SIGN_OPT}</select></label>` +
+  `<label>Czy działa?<select data-s="${k}" data-f="lit">${SIGN_OPT}</select></label></div>`).join('');
+function fillFields(it) {
+  $('#itNotes').value = it.notes || '';
+  document.querySelectorAll('#signs select').forEach(sel => { sel.value = ((it.signs || {})[sel.dataset.s] || {})[sel.dataset.f] || ''; });
+  syncSigns();
+}
+function syncSigns() {
+  document.querySelectorAll('#signs select[data-f="lit"]').forEach(sel => {
+    sel.disabled = document.querySelector(`#signs select[data-s="${sel.dataset.s}"][data-f="has"]`).value === 'n';
+  });
+}
+let fieldTimer = null;
+function saveFields(now) {
+  if (!cur) return;
+  const id = cur.id, notes = $('#itNotes').value, signs = {};
+  document.querySelectorAll('#signs select').forEach(sel => { (signs[sel.dataset.s] = signs[sel.dataset.s] || {})[sel.dataset.f] = sel.value; });
+  clearTimeout(fieldTimer);
+  const run = async () => {
+    try {
+      const tx = db.transaction('items', 'readwrite'), st = tx.objectStore('items');
+      const it = await rq(st.get(id));
+      if (!it) return;
+      it.notes = notes; it.signs = signs;
+      st.put(it);
+      await txDone(tx);
+      if (cur && cur.id === id) { cur.notes = notes; cur.signs = signs; }
+    } catch (err) { toast('Nie udało się zapisać uwag: ' + err.message, true); }
+  };
+  if (now) return run();
+  fieldTimer = setTimeout(run, 300);
+}
+$('#itNotes').addEventListener('input', () => saveFields());
+$('#signs').addEventListener('change', () => { syncSigns(); saveFields(true); });
+addEventListener('pagehide', () => saveFields(true));
 async function showItem(id) {
   const it = await getItem(id);
   if (!it) { location.hash = ''; return; }
@@ -720,7 +779,7 @@ async function showItem(id) {
   $('#itemInfo').innerHTML = inf.length
     ? inf.map(([k, v]) => `<div><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('')
     : `<div><span class="k">Numer</span><span class="v">${esc(it.id)}</span></div>`;
-  if (changed) { $('#dmgOn').checked = false; fillSeqSelect(); updateCamBtn(); window.scrollTo(0, 0); }
+  if (changed) { fillFields(it); $('#dmgOn').checked = false; fillSeqSelect(); updateCamBtn(); window.scrollTo(0, 0); }
   const idx = items.findIndex(i => i.id === it.id);
   $('#prevBtn').disabled = idx <= 0;
   $('#nextBtn').disabled = idx < 0 || idx >= items.length - 1;
@@ -835,7 +894,7 @@ async function route() {
 }
 window.addEventListener('hashchange', route);
 
-let wb = null;
+let wb = null, wbBuf = null, wbName = '';
 function sheetRows(name) {
   const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], {header: 1, raw: false, defval: ''});
   return rows.map(r => r.map(v => String(v ?? '').trim()));
@@ -879,7 +938,8 @@ $('#xlsIn').addEventListener('change', async e => {
   busy(true, 'Wczytywanie pliku…');
   try {
     await loadLib('lib/xlsx.full.min.js');
-    wb = XLSX.read(await f.arrayBuffer(), {type: 'array'});
+    wbBuf = await f.arrayBuffer(); wbName = f.name;
+    wb = XLSX.read(wbBuf, {type: 'array'});
   } catch (err) { busy(false); toast('Nie można odczytać pliku: ' + err.message, true); return; }
   busy(false);
   $('#imSheet').innerHTML = wb.SheetNames.map(n => `<option>${esc(n)}</option>`).join('');
@@ -913,6 +973,11 @@ $('#importDlg').addEventListener('close', async () => {
       else { st.put({id, info, order: ++order, n: 0, d: 0}); added++; }
     }
     await txDone(tx);
+    try {
+      const mt = db.transaction('meta', 'readwrite');
+      mt.objectStore('meta').put({k: 'xlsx', buf: wbBuf, name: wbName, sheet: $('#imSheet').value, hdr, key});
+      await txDone(mt);
+    } catch (e) { toast('Nie zapisano oryginału Excela, eksport Excela będzie niedostępny', true); }
     wb = null;
     busy(false);
     await refreshList();
@@ -953,6 +1018,128 @@ $('#exGo').addEventListener('click', async () => {
   exporting = false;
   $('#exGo').disabled = $('#exClose').disabled = false;
   updateBackupWarn();
+});
+// ---- Eksport Excela: oryginalny plik + uwagi i znaki (edycja XML, żeby zachować formatowanie) ----
+const NS_MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const NS_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+async function buildXlsx() {
+  const meta = await rq(db.transaction('meta').objectStore('meta').get('xlsx'));
+  if (!meta) throw new Error('Brak zapisanego pliku Excel. Zaimportuj plik jeszcze raz (zdjęcia i dane zostaną zachowane).');
+  if (new Uint8Array(meta.buf)[0] !== 0x50) throw new Error('Eksport Excela działa tylko dla plików .xlsx (zapisz plik w tym formacie i zaimportuj ponownie).');
+  await loadLib('lib/xlsx.full.min.js'); await loadLib('lib/jszip.min.js');
+  const book = XLSX.read(meta.buf, {type: 'array'});
+  const ws = book.Sheets[meta.sheet];
+  if (!ws || !ws['!ref']) throw new Error('Nie znaleziono arkusza „' + meta.sheet + '”.');
+  const range = XLSX.utils.decode_range(ws['!ref']);
+  const txt = (r, c) => { const x = ws[XLSX.utils.encode_cell({r, c})]; return x ? String(XLSX.utils.format_cell(x) ?? '').trim() : ''; };
+  const keyC = range.s.c + meta.key, firstR = meta.hdr ? range.s.r + 1 : range.s.r;
+  const signCol = {};
+  if (meta.hdr) for (let c = range.s.c; c <= range.e.c; c++) {
+    const m = /^znak\s*([123])$/i.exec(txt(range.s.r, c));
+    if (m && !(m[1] in signCol)) signCol[m[1]] = c;
+  }
+  const byId = new Map((await allItems()).map(i => [i.id, i]));
+
+  const zip = await JSZip.loadAsync(meta.buf);
+  const parse = async path => new DOMParser().parseFromString(await zip.file(path).async('string'), 'application/xml');
+  const wbx = await parse('xl/workbook.xml'), rels = await parse('xl/_rels/workbook.xml.rels');
+  const sh = [...wbx.getElementsByTagNameNS(NS_MAIN, 'sheet')].find(e => e.getAttribute('name') === meta.sheet);
+  if (!sh) throw new Error('Nie znaleziono arkusza w pliku.');
+  const rid = sh.getAttributeNS(NS_REL, 'id');
+  const rel = [...rels.getElementsByTagName('Relationship')].find(e => e.getAttribute('Id') === rid);
+  let sheetPath = rel.getAttribute('Target');
+  sheetPath = sheetPath.startsWith('/') ? sheetPath.slice(1) : 'xl/' + sheetPath;
+  const doc = await parse(sheetPath), sty = await parse('xl/styles.xml');
+  const data = doc.getElementsByTagNameNS(NS_MAIN, 'sheetData')[0];
+
+  const colNum = ref => { let n = 0; for (const ch of ref.replace(/\d+/g, '')) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+  const rowEls = new Map();
+  let maxC = range.e.c, maxR = range.e.r;
+  for (const r of data.children) {
+    const n = +r.getAttribute('r'); rowEls.set(n, r); maxR = Math.max(maxR, n - 1);
+    for (const c of r.children) maxC = Math.max(maxC, colNum(c.getAttribute('r')));
+  }
+  const getRow = n => {
+    if (rowEls.has(n)) return rowEls.get(n);
+    const el = doc.createElementNS(NS_MAIN, 'row'); el.setAttribute('r', n);
+    const after = [...data.children].find(r => +r.getAttribute('r') > n);
+    data.insertBefore(el, after || null); rowEls.set(n, el); return el;
+  };
+  const getCell = (r0, c0) => {
+    const row = getRow(r0 + 1), ref = XLSX.utils.encode_cell({r: r0, c: c0});
+    let cell = [...row.children].find(c => c.getAttribute('r') === ref);
+    if (!cell) {
+      cell = doc.createElementNS(NS_MAIN, 'c'); cell.setAttribute('r', ref);
+      const after = [...row.children].find(c => colNum(c.getAttribute('r')) > c0);
+      row.insertBefore(cell, after || null);
+    }
+    return cell;
+  };
+  const clearCell = cell => { while (cell.firstChild) cell.removeChild(cell.firstChild); cell.removeAttribute('t'); };
+  const setText = (cell, t) => {
+    clearCell(cell); cell.setAttribute('t', 'inlineStr');
+    const is = doc.createElementNS(NS_MAIN, 'is'), te = doc.createElementNS(NS_MAIN, 't');
+    te.setAttribute('xml:space', 'preserve'); te.textContent = t; is.appendChild(te); cell.appendChild(is);
+  };
+  // żółte tło: nowa wypełnienie + kopie stylów komórek
+  const fills = sty.getElementsByTagNameNS(NS_MAIN, 'fills')[0], xfs = sty.getElementsByTagNameNS(NS_MAIN, 'cellXfs')[0];
+  const fill = sty.createElementNS(NS_MAIN, 'fill'), pf = sty.createElementNS(NS_MAIN, 'patternFill'), fg = sty.createElementNS(NS_MAIN, 'fgColor'), bg = sty.createElementNS(NS_MAIN, 'bgColor');
+  pf.setAttribute('patternType', 'solid'); fg.setAttribute('rgb', 'FFFFFF00'); bg.setAttribute('indexed', '64');
+  pf.append(fg, bg); fill.appendChild(pf); fills.appendChild(fill);
+  const fillId = fills.children.length - 1, yel = new Map();
+  const yellow = cell => {
+    const old = +(cell.getAttribute('s') || 0);
+    if (!yel.has(old)) {
+      const xf = xfs.children[old].cloneNode(true);
+      xf.setAttribute('fillId', fillId); xf.setAttribute('applyFill', '1');
+      xfs.appendChild(xf); yel.set(old, xfs.children.length - 1);
+    }
+    cell.setAttribute('s', yel.get(old));
+  };
+
+  const noteC = maxC + 1, st = {rows: 0, notes: 0, removed: 0, yellow: 0, noCols: meta.hdr ? [1, 2, 3].filter(k => !(k in signCol)) : [1, 2, 3]};
+  let anyNote = false;
+  for (let r = firstR; r <= range.e.r; r++) {
+    const it = byId.get(txt(r, keyC));
+    if (!it) continue;
+    st.rows++;
+    if ((it.notes || '').trim()) { setText(getCell(r, noteC), it.notes.trim()); st.notes++; anyNote = true; }
+    for (const k of [1, 2, 3]) {
+      const sg = (it.signs || {})[k] || {}, c = signCol[k];
+      if (c === undefined) continue;
+      if (sg.has === 'n') { const cell = getCell(r, c); clearCell(cell); st.removed++; }
+      else if (sg.lit === 'n') { yellow(getCell(r, c)); st.yellow++; }
+    }
+  }
+  if (anyNote) {
+    if (meta.hdr) setText(getCell(range.s.r, noteC), 'Uwagi (apka)');
+    maxC = noteC;
+  }
+  for (const e of [fills, xfs]) e.setAttribute('count', e.children.length);
+  const dim = doc.getElementsByTagNameNS(NS_MAIN, 'dimension')[0];
+  if (dim) dim.setAttribute('ref', 'A1:' + XLSX.utils.encode_cell({r: maxR, c: maxC}));
+  const ser = d => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + new XMLSerializer().serializeToString(d);
+  zip.file(sheetPath, ser(doc)); zip.file('xl/styles.xml', ser(sty));
+  const blob = await zip.generateAsync({type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const fname = (meta.name || 'bankomaty.xlsx').replace(/\.xlsx$/i, '') + '_uzupelniony_' + stamp(new Date()) + '.xlsx';
+  return {blob, fname, st};
+}
+$('#exXlsx').addEventListener('click', async () => {
+  exporting = true;
+  $('#exGo').disabled = $('#exClose').disabled = $('#exXlsx').disabled = true;
+  $('#exProg').classList.remove('hidden');
+  const ptxt = $('#exProgTxt');
+  ptxt.textContent = 'Przygotowanie Excela…';
+  try {
+    const {blob, fname, st} = await buildXlsx();
+    let msg = `Excel gotowy: uwagi w ${st.notes} wierszach, wyczyszczone znaki: ${st.removed}, na żółto: ${st.yellow}.`;
+    if (st.noCols.length === 3) msg += ' Uwaga: w arkuszu nie ma kolumn „Znak 1/2/3”, znaki pominięto.';
+    else if (st.noCols.length) msg += ` Uwaga: brak kolumn „Znak ${st.noCols.join(', ')}”.`;
+    if (useShare(blob, fname)) { ptxt.textContent = msg; await shareStep(blob, fname, '', 'plik Excel'); }
+    else { download(blob, fname); ptxt.textContent = msg + ' Plik w folderze Pobrane.'; }
+  } catch (err) { ptxt.textContent = ''; alert('Eksport Excela nie powiódł się: ' + err.message); }
+  exporting = false;
+  $('#exGo').disabled = $('#exClose').disabled = $('#exXlsx').disabled = false;
 });
 function csvCell(v) { v = String(v ?? ''); return /[";\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 function stamp(d) { const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; }
@@ -1024,12 +1211,12 @@ async function doExport(since) {
 }
 function useShare(blob, fname) {
   if (!IOS || !navigator.canShare) return false;
-  try { return navigator.canShare({files: [new File([blob], fname, {type: 'application/zip'})]}); } catch (e) { return false; }
+  try { return navigator.canShare({files: [new File([blob], fname, {type: blob.type || 'application/zip'})]}); } catch (e) { return false; }
 }
-function shareStep(blob, fname, label) {
+function shareStep(blob, fname, label, what = 'paczkę') {
   return new Promise(resolve => {
-    const box = $('#exShare'), file = new File([blob], fname, {type: 'application/zip'});
-    box.innerHTML = `<button type="button" class="btn primary">Zapisz paczkę${label} (Udostępnij → Zachowaj w Plikach)</button>` +
+    const box = $('#exShare'), file = new File([blob], fname, {type: blob.type || 'application/zip'});
+    box.innerHTML = `<button type="button" class="btn primary">Zapisz ${what}${label} (Udostępnij → Zachowaj w Plikach)</button>` +
       `<button type="button" class="btn">Pobierz zamiast tego</button>`;
     const [bShare, bDl] = box.querySelectorAll('button');
     const finish = () => { box.innerHTML = ''; resolve(); };
@@ -1085,6 +1272,7 @@ $('#stWipe').addEventListener('click', async () => {
   if ((ans || '').trim().toUpperCase() !== 'USUŃ') return;
   const tx = db.transaction(['items', 'photos'], 'readwrite');
   tx.objectStore('items').clear(); tx.objectStore('photos').clear();
+  try { db.transaction('meta', 'readwrite').objectStore('meta').clear(); } catch (e) {}
   await txDone(tx);
   cfg.lastExport = 0; saveCfg();
   $('#settingsDlg').close();
