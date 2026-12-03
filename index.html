@@ -325,6 +325,12 @@ progress{width:100%;height:10px;accent-color:var(--accent)}
       <div id="imInfo" class="cols"></div>
       <p class="hint" style="margin-top:6px">Zaznaczone kolumny, np. adres, zobaczysz przy każdej pozycji i w pliku manifest.csv.</p>
     </fieldset>
+    <fieldset><legend>Znaki 1, 2, 3 (opcjonalnie)</legend>
+      <label>Znak 1 <select id="imSg1"></select></label>
+      <label>Znak 2 <select id="imSg2"></select></label>
+      <label>Znak 3 <select id="imSg3"></select></label>
+      <p class="hint" style="margin-top:6px">Wskaż kolumny, w których Excel opisuje znaki. Opis pojawi się pod „Znak 1/2/3” przy pozycji, a w eksporcie Excela te kolumny zostaną uzupełnione (czyszczenie lub żółte tło).</p>
+    </fieldset>
     <div class="preview" id="imPrev"></div>
     <p class="hint">Możesz importować ponownie, kiedy lista się zmieni. Pozycje, które już masz, zachowają zdjęcia. Puste i powtórzone numery zostaną pominięte.</p>
     <div class="actions">
@@ -353,7 +359,7 @@ progress{width:100%;height:10px;accent-color:var(--accent)}
     <label class="chk"><input type="checkbox" id="exOnlyNew">Tylko zdjęcia zrobione od ostatniego eksportu</label>
     <div class="exxls">
       <button class="btn line" type="button" id="exXlsx">Eksportuj Excel z uwagami i znakami</button>
-      <span class="hint">Oddaje zaimportowany plik .xlsx z kolumną „Uwagi (apka)”. Znak oznaczony „nie ma” jest czyszczony, a znak, który „nie działa”, dostaje żółte tło. Kolumny w Excelu muszą się nazywać „Znak 1”, „Znak 2”, „Znak 3”.</span>
+      <span class="hint">Oddaje zaimportowany plik .xlsx z kolumną „Uwagi (apka)”. Znak oznaczony „nie ma” jest czyszczony, a znak, który „nie działa”, dostaje żółte tło. Kolumny znaków wskazujesz przy imporcie Excela.</span>
     </div>
     <div id="exProg" class="hidden"><progress max="100" value="0"></progress><p class="hint" id="exProgTxt"></p><div id="exShare" class="shares"></div></div>
     <div class="actions">
@@ -464,7 +470,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const APP_VERSION = '1.8';
+const APP_VERSION = '1.9';
 const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const DEF = {maxDim: 2048, quality: 0.85, structure: 'folders', partMB: IOS ? 200 : 400,
@@ -942,6 +948,15 @@ function imRender(keepSel) {
     const on = prevInfo ? prevInfo.includes(c) : cfg.infoLabels.includes(l);
     return `<label><input type="checkbox" value="${c}"${on ? ' checked' : ''}> ${esc(l)}</label>`;
   }).join('') || '<span class="hint">Arkusz jest pusty.</span>';
+  [1, 2, 3].forEach(n => {
+    const el = $('#imSg' + n);
+    let sel = keepSel ? +el.value : -2;
+    if (sel === -2 || sel >= ncol) {
+      sel = (cfg.signLabels || {})[n] ? labels.indexOf(cfg.signLabels[n]) : -1;
+      if (sel < 0) sel = labels.findIndex(l => new RegExp('^znak\\D{0,4}' + n + '$', 'i').test(l.trim()));
+    }
+    el.innerHTML = `<option value="-1">— brak —</option>` + labels.map((l, c) => `<option value="${c}"${c === sel ? ' selected' : ''}>${XLSX.utils.encode_col(c)}: ${esc(l)}</option>`).join('');
+  });
   const data = (hdr ? rows.slice(1) : rows).filter(r => r.some(Boolean)).slice(0, 6);
   $('#imPrev').innerHTML = '<table><tr>' + labels.map((l, c) => `<th class="${c === k ? 'key' : ''}">${esc(l)}</th>`).join('') + '</tr>' +
     data.map(r => '<tr>' + labels.map((_, c) => `<td class="${c === k ? 'key' : ''}">${esc(r[c])}</td>`).join('') + '</tr>').join('') + '</table>';
@@ -949,6 +964,7 @@ function imRender(keepSel) {
 $('#imSheet').addEventListener('change', () => imRender(false));
 $('#imHdr').addEventListener('change', () => imRender(true));
 $('#imKey').addEventListener('change', () => imRender(true));
+['#imSg1', '#imSg2', '#imSg3'].forEach(q => $(q).addEventListener('change', () => imRender(true)));
 
 $('#xlsIn').addEventListener('change', async e => {
   const f = e.target.files[0];
@@ -972,7 +988,8 @@ $('#importDlg').addEventListener('close', async () => {
   const key = +$('#imKey').value;
   const infoIdx = [...document.querySelectorAll('#imInfo input:checked')].map(i => +i.value).filter(c => c !== key);
   const signIdx = {};
-  if (hdr) labels.forEach((l, c) => { const m = /^znak\s*([123])$/i.exec(l.trim()); if (m && !(m[1] in signIdx)) signIdx[m[1]] = c; });
+  cfg.signLabels = {};
+  [1, 2, 3].forEach(n => { const c = +$('#imSg' + n).value; if (c >= 0) { signIdx[n] = c; cfg.signLabels[n] = labels[c]; } });
   cfg.keyLabel = labels[key]; cfg.infoLabels = infoIdx.map(c => labels[c]); saveCfg();
   busy(true, 'Importowanie…');
   try {
@@ -998,7 +1015,7 @@ $('#importDlg').addEventListener('close', async () => {
     await txDone(tx);
     try {
       const mt = db.transaction('meta', 'readwrite');
-      mt.objectStore('meta').put({k: 'xlsx', buf: wbBuf, name: wbName, sheet: $('#imSheet').value, hdr, key});
+      mt.objectStore('meta').put({k: 'xlsx', buf: wbBuf, name: wbName, sheet: $('#imSheet').value, hdr, key, signCols: signIdx});
       await txDone(mt);
     } catch (e) { toast('Nie zapisano oryginału Excela, eksport Excela będzie niedostępny', true); }
     wb = null;
@@ -1057,7 +1074,8 @@ async function buildXlsx() {
   const txt = (r, c) => { const x = ws[XLSX.utils.encode_cell({r, c})]; return x ? String(XLSX.utils.format_cell(x) ?? '').trim() : ''; };
   const keyC = range.s.c + meta.key, firstR = meta.hdr ? range.s.r + 1 : range.s.r;
   const signCol = {};
-  if (meta.hdr) for (let c = range.s.c; c <= range.e.c; c++) {
+  if (meta.signCols) for (const k in meta.signCols) signCol[k] = range.s.c + meta.signCols[k];
+  else if (meta.hdr) for (let c = range.s.c; c <= range.e.c; c++) {
     const m = /^znak\s*([123])$/i.exec(txt(range.s.r, c));
     if (m && !(m[1] in signCol)) signCol[m[1]] = c;
   }
@@ -1120,7 +1138,7 @@ async function buildXlsx() {
     cell.setAttribute('s', yel.get(old));
   };
 
-  const noteC = maxC + 1, st = {rows: 0, notes: 0, removed: 0, yellow: 0, noCols: meta.hdr ? [1, 2, 3].filter(k => !(k in signCol)) : [1, 2, 3]};
+  const noteC = maxC + 1, st = {rows: 0, notes: 0, removed: 0, yellow: 0, noCols: [1, 2, 3].filter(k => !(k in signCol))};
   let anyNote = false;
   for (let r = firstR; r <= range.e.r; r++) {
     const it = byId.get(txt(r, keyC));
@@ -1156,8 +1174,8 @@ $('#exXlsx').addEventListener('click', async () => {
   try {
     const {blob, fname, st} = await buildXlsx();
     let msg = `Excel gotowy: uwagi w ${st.notes} wierszach, wyczyszczone znaki: ${st.removed}, na żółto: ${st.yellow}.`;
-    if (st.noCols.length === 3) msg += ' Uwaga: w arkuszu nie ma kolumn „Znak 1/2/3”, znaki pominięto.';
-    else if (st.noCols.length) msg += ` Uwaga: brak kolumn „Znak ${st.noCols.join(', ')}”.`;
+    if (st.noCols.length === 3) msg += ' Uwaga: nie wskazano kolumn znaków przy imporcie, znaki pominięto.';
+    else if (st.noCols.length) msg += ` Uwaga: nie wskazano kolumn dla znaków: ${st.noCols.join(', ')}.`;
     if (useShare(blob, fname)) { ptxt.textContent = msg; await shareStep(blob, fname, '', 'plik Excel'); }
     else { download(blob, fname); ptxt.textContent = msg + ' Plik w folderze Pobrane.'; }
   } catch (err) { ptxt.textContent = ''; alert('Eksport Excela nie powiódł się: ' + err.message); }
