@@ -14,6 +14,17 @@ Działa w przeglądarce jako aplikacja instalowana na ekranie głównym (Android
 
 Po instalacji otwórz aplikację raz z internetem. W Ustawieniach powinien pojawić się napis „Tryb offline: gotowy”. Od tej chwili możesz pracować bez zasięgu.
 
+## Co potrafi
+
+- Wiele list: każdy zaimportowany Excel to osobna lista na ekranie głównym. Listę można uaktualnić nowym plikiem albo usunąć.
+- Wyszukiwanie i filtry na liście pozycji (bez zdjęć, z uszkodzeniami, z uwagami, problem ze znakiem).
+- Ręczny wybór numeru w nazwie zdjęcia (Auto, „Sam numer” bez końcówki albo 01–30).
+- Uwagi do pozycji (z szybkimi przyciskami) oraz stan znaków 1–3: „Czy jest?” i „Czy działa?”.
+- Eksport ZIP ze zdjęciami (opcjonalnie folder „Numery”) i eksport Excela z uwagami, wyczyszczonymi znakami i żółtym tłem znaków, które nie działają.
+- Gest przesuwania między pozycjami, cofanie usunięcia zdjęcia, powrót do ostatnio otwartej pozycji.
+
+Opis techniczny projektu dla programistów i modeli językowych jest w `CLAUDE.md`.
+
 ## Jak używać
 
 1. **Lista.** Dotknij „Pobierz wzór Excela”, uzupełnij go i wgraj przyciskiem „Importuj Excel”. Wskaż kolumnę z numerem bankomatu i, jeśli chcesz, kolumny z adresem.
@@ -43,7 +54,7 @@ Wszystkie pliki są statyczne, więc wystarczy dowolny hosting z HTTPS. Bez HTTP
 
 ### Aktualizacje
 
-Po każdej zmianie plików zmień wersję cache w `sw.js` (`atm-foto-v14` → `atm-foto-v15`, a w `index.html` numer `APP_VERSION`). Telefony pokażą wtedy pasek „Dostępna nowa wersja”, a po dotknięciu „Odśwież” wczytają nową.
+Po każdej zmianie plików zmień wersję cache w `sw.js` (`atm-foto-v16` → `atm-foto-v17`, a w `index.html` numer `APP_VERSION`). Telefony pokażą wtedy pasek „Dostępna nowa wersja”, a po dotknięciu „Odśwież” wczytają nową.
 
 ## Pliki
 

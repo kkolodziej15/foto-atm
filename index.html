@@ -113,6 +113,13 @@ textarea{width:100%;min-height:140px;border-radius:var(--radius-card);padding:12
 .list .txt small{display:block;font-size:14px;line-height:20px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .badge{text-align:right;font-size:14px;line-height:20px;color:var(--ink-muted);white-space:nowrap}
 .badge .d{display:block;color:var(--danger);font-weight:500}
+.badge .t{display:block}
+.lrow{display:flex;gap:8px;align-items:stretch}
+.lrow a{flex:1;min-width:0}
+.lrow .txt{min-width:0}
+.lrow .txt b,.lrow .txt small{overflow-wrap:anywhere;white-space:normal;overflow:visible;text-overflow:clip}
+.ldel{flex:none;width:56px;border:0;border-radius:var(--radius-card);background:var(--card);color:var(--danger);display:grid;place-items:center;cursor:pointer}
+.ldel svg{width:22px;height:22px}
 .list svg{font-size:16px;color:var(--accent-icon)}
 #more{width:100%;margin-top:10px}
 
@@ -130,11 +137,25 @@ textarea{width:100%;min-height:140px;border-radius:var(--radius-card);padding:12
 .info .k{min-width:84px;color:var(--ink-muted)}
 .info .v{color:var(--ink);font-weight:500}
 .notes{display:grid;gap:12px}
+.fold{padding-top:6px;padding-bottom:6px}
+.fold>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;cursor:pointer;font-weight:500;list-style:none}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary small{flex:1;min-width:0;text-align:right;font-weight:400;font-size:14px;color:var(--ink-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fold>summary::after{content:'';flex:none;width:9px;height:9px;margin:0 4px 3px 2px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s}
+.fold[open]>summary::after{transform:rotate(-135deg);margin-bottom:-3px}
+.fold[open]{gap:12px;padding-bottom:16px}
+.fold .row1{display:flex}
+.fold .row1 select{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:40px;padding:6px 14px;border:1.5px solid var(--field);border-radius:var(--radius-pill);background:transparent;color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.dmgbar:not(.on) .hint{display:none}
+#toast button{margin-left:12px;padding:6px 12px;border:1.5px solid currentColor;border-radius:var(--radius-pill);background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+#toast.act{pointer-events:auto}
 .notes textarea{width:100%;box-sizing:border-box;margin-top:6px;padding:10px 12px;font:inherit;font-size:16px;color:inherit;background:var(--card-2);border:1px solid var(--field);border-radius:var(--radius-md);resize:vertical}
 .exxls{display:grid;gap:6px}
 .signs{display:grid;gap:10px}
-.sign{display:grid;grid-template-columns:minmax(84px,1fr) 1.2fr 1.2fr;gap:8px;align-items:end}
-.sname{align-self:center;min-width:0}
+.sign{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
+.sname{grid-column:1/-1;min-width:0}
 .sname b{font-weight:500;display:block}
 .sname span{display:block;margin-top:2px;font-size:13px;line-height:1.3;color:var(--ink-muted);overflow-wrap:anywhere}
 .sign label{display:grid;gap:4px;font-size:13px;color:var(--ink-muted)}
@@ -152,6 +173,8 @@ textarea{width:100%;min-height:140px;border-radius:var(--radius-card);padding:12
 #camLbl.dmg{background:var(--danger);border-color:var(--danger);color:var(--on-danger)}
 .next{margin:12px 2px 0;font-size:14px;line-height:1.5;color:var(--ink-muted)}
 .next .mono{font-weight:500}
+.next,.next .mono,.info .v,figcaption,#viewName{overflow-wrap:anywhere}
+.info .v{min-width:0}
 
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin:18px 0}
 .grid figure{margin:0;display:flex;flex-direction:column;overflow:hidden;border-radius:var(--radius-md);background:var(--card);transition:box-shadow .3s}
@@ -252,15 +275,24 @@ progress{width:100%;height:10px;accent-color:var(--accent)}
 <div id="installBar" class="banner hidden"><p id="installTxt"></p><button id="installBtn" class="btn hidden" type="button">Zainstaluj</button><button id="installClose" class="btn line" type="button">Ukryj</button></div>
 
 <main>
-  <section id="listView">
+  <section id="homeView">
     <div class="toolbar">
-      <label class="btn"><svg class="i"><use href="#i-sheet"/></svg>Importuj Excel<input type="file" id="xlsIn" accept=".xlsx,.xls,.xlsm,.ods,.csv" hidden></label>
+      <button id="importBtn" class="btn" type="button"><svg class="i"><use href="#i-sheet"/></svg>Importuj Excel</button>
       <button id="exportBtn" class="btn soft" type="button"><svg class="i"><use href="#i-box"/></svg>Eksport ZIP</button>
     </div>
     <p class="hint tplrow">Nie masz jeszcze pliku? <button class="link" type="button" data-tpl>Pobierz wzór Excela</button></p>
     <div id="backupWarn" class="note alert hidden">
       <p id="backupTxt"></p>
       <button id="backupWhy" class="link" type="button">Dlaczego to ważne</button>
+    </div>
+    <ul id="lists" class="list lists"></ul>
+    <div id="homeEmpty" class="hidden"></div>
+  </section>
+
+  <section id="listView" class="hidden">
+    <div class="toolbar">
+      <button id="importListBtn" class="btn" type="button"><svg class="i"><use href="#i-sheet"/></svg>Aktualizuj z Excela</button>
+      <button id="exportListBtn" class="btn soft" type="button"><svg class="i"><use href="#i-box"/></svg>Eksport ZIP</button>
     </div>
     <div class="stats" id="stats"></div>
     <div id="filtersBox" class="filters">
@@ -270,6 +302,8 @@ progress{width:100%;height:10px;accent-color:var(--accent)}
         <option value="todo">bez zdjęć</option>
         <option value="done">ze zdjęciami</option>
         <option value="dmg">z uszkodzeniami</option>
+        <option value="notes">z uwagami</option>
+        <option value="sign">problem ze znakiem</option>
       </select>
     </div>
     <ul id="list" class="list"></ul>
@@ -286,23 +320,25 @@ progress{width:100%;height:10px;accent-color:var(--accent)}
       </div>
       <p class="hint" id="dmgHelp">Włącz przed zrobieniem zdjęcia, jeśli bankomat jest uszkodzony. Nazwa pliku będzie zawierać rodzaj uszkodzenia.</p>
     </div>
-    <div class="card dmgbar" id="seqBar">
-      <div class="row1">
-        <label for="seqSel" style="font-weight:500">Numer w nazwie</label>
-        <select id="seqSel" aria-label="Numer w nazwie pliku"></select>
-      </div>
-    </div>
-    <div class="card notes" id="notesCard">
-      <label class="nlbl">Uwagi
-        <textarea id="itNotes" rows="3" placeholder="Wpisz uwagi do tej pozycji"></textarea>
-      </label>
-      <div class="signs" id="signs"></div>
-    </div>
     <div class="shoot">
       <label class="btn big" id="camLbl"><svg class="i"><use href="#i-camera"/></svg><span id="camTxt">Zrób zdjęcie</span><input type="file" id="camIn" accept="image/*" capture="environment" hidden></label>
       <label class="btn soft"><svg class="i"><use href="#i-image"/></svg>Z galerii<input type="file" id="galIn" accept="image/*" multiple hidden></label>
     </div>
     <p class="next" id="nextName"></p>
+    <details class="card fold" id="seqBar">
+      <summary>Numer w nazwie<small id="seqSum">Auto</small></summary>
+      <div class="row1">
+        <select id="seqSel" aria-label="Numer w nazwie pliku"></select>
+      </div>
+    </details>
+    <details class="card fold notes" id="notesCard">
+      <summary>Uwagi i znaki<small id="notesSum"></small></summary>
+      <label class="nlbl">Uwagi
+        <textarea id="itNotes" rows="3" placeholder="Wpisz uwagi do tej pozycji"></textarea>
+      </label>
+      <div class="chips" id="noteChips"></div>
+      <div class="signs" id="signs"></div>
+    </details>
     <div id="grid" class="grid"></div>
     <div class="navbtns">
       <button id="prevBtn" class="btn soft" type="button"><svg class="i flip"><use href="#i-chev"/></svg>Poprzednia</button>
@@ -315,6 +351,12 @@ progress{width:100%;height:10px;accent-color:var(--accent)}
   <form method="dialog" class="dlg">
     <h2>Import z Excela</h2>
     <p class="hint">Wskaż, gdzie w arkuszu jest numer bankomatu. Resztę ustawiam sam, możesz ją zmienić.</p>
+    <label>Dodaj do
+      <select id="imTarget"></select>
+    </label>
+    <label id="imNameBox">Nazwa nowej listy
+      <input type="text" id="imName" maxlength="80" autocomplete="off">
+    </label>
     <label>Arkusz <select id="imSheet"></select></label>
     <label class="chk"><input type="checkbox" id="imHdr" checked>Pierwszy wiersz to nagłówki kolumn</label>
     <label>Kolumna z numerem głównym
@@ -344,6 +386,9 @@ progress{width:100%;height:10px;accent-color:var(--accent)}
   <form method="dialog" class="dlg">
     <h2>Eksport ZIP</h2>
     <p class="hint">Pakuje zdjęcia w pliki ZIP, które przeniesiesz na komputer, pendrive lub dysk. Dołączam manifest.csv, czyli tabelę do otwarcia w Excelu z nazwami plików, datami i uszkodzeniami.</p>
+    <label>Zakres
+      <select id="exScope"></select>
+    </label>
     <p id="exSum" class="hint"></p>
     <label>Układ plików
       <select id="exStruct">
@@ -391,6 +436,10 @@ progress{width:100%;height:10px;accent-color:var(--accent)}
     <label>Rodzaje uszkodzeń
       <textarea id="stDmg"></textarea>
       <span class="hint">Jeden rodzaj w wierszu. Nazwa rodzaju trafia do nazwy pliku, np. ATM-0001-03-<b>Klawiatura</b>-1.jpg. Polskie litery i spacje zamieniam na proste znaki. Zmiana nazwy rodzaju zmieni nazwy zdjęć, które już zrobiłeś.</span>
+    </label>
+    <label>Szybkie uwagi
+      <textarea id="stNotes" rows="4"></textarea>
+      <span class="hint">Jedna uwaga w wierszu. Pojawią się jako przyciski pod polem „Uwagi”.</span>
     </label>
     <p class="hint" id="stStorage"></p>
     <p class="hint" id="stVer"></p>
@@ -461,6 +510,7 @@ progress{width:100%;height:10px;accent-color:var(--accent)}
 
 <dialog id="viewDlg"><form method="dialog"><button class="xbtn" aria-label="Zamknij podgląd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button><button style="all:unset;display:block;cursor:zoom-out" aria-label="Zamknij podgląd"><img id="viewImg" alt=""><p id="viewName"></p></button></form></dialog>
 
+<input type="file" id="xlsIn" accept=".xlsx,.xls,.xlsm,.ods,.csv" hidden>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="busy" class="hidden"><div id="busyTxt">Zapisywanie…</div></div>
 
@@ -470,11 +520,12 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const APP_VERSION = '1.10';
+const APP_VERSION = '1.12';
 const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const DEF = {maxDim: 2048, quality: 0.85, structure: 'folders', partMB: IOS ? 200 : 400,
   dmgTypes: ['Wyświetlacz', 'Klawiatura', 'Czytnik kart', 'Obudowa', 'Inne'],
+  noteTpls: ['Brak dostępu', 'Bankomat wyłączony', 'Zasłonięty', 'Brak znaku', 'Remont'],
   keyLabel: '', infoLabels: [], lastExport: 0};
 let cfg = loadCfg();
 function loadCfg() {
@@ -491,7 +542,7 @@ const txDone = tx => new Promise((res, rej) => {
 });
 function openDB() {
   return new Promise((res, rej) => {
-    const r = indexedDB.open('atm-foto', 2);
+    const r = indexedDB.open('atm-foto', 3);
     r.onupgradeneeded = e => {
       const d = r.result;
       if (e.oldVersion < 1) {
@@ -501,18 +552,50 @@ function openDB() {
         p.createIndex('byTs', 'ts');
       }
       if (e.oldVersion < 2) d.createObjectStore('meta', {keyPath: 'k'});
+      if (e.oldVersion < 3) d.createObjectStore('lists', {keyPath: 'id'});
     };
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
   });
 }
-async function allItems() {
-  const a = await rq(db.transaction('items').objectStore('items').getAll());
+const num = it => it.num ?? it.id;
+async function allItems(listId) {
+  let a = await rq(db.transaction('items').objectStore('items').getAll());
+  if (listId) a = a.filter(i => i.list === listId);
   return a.sort((x, y) => x.order - y.order);
+}
+async function allLists() {
+  return (await rq(db.transaction('lists').objectStore('lists').getAll())).sort((x, y) => x.created - y.created);
+}
+// pozycje z wcześniejszych wersji trafiają do pierwszej listy
+async function migrateLists() {
+  const orphans = (await allItems()).filter(i => !i.list);
+  if (!orphans.length) return;
+  const old = await rq(db.transaction('meta').objectStore('meta').get('xlsx'));
+  const L = {id: 'L1', name: old && old.name ? old.name.replace(/\.[^.]+$/, '') : 'Lista 1', created: Date.now(), updated: Date.now()};
+  const tx = db.transaction(['items', 'lists', 'meta'], 'readwrite');
+  tx.objectStore('lists').put(L);
+  for (const it of orphans) { it.list = L.id; tx.objectStore('items').put(it); }
+  if (old) { tx.objectStore('meta').put(Object.assign({}, old, {k: 'xlsx:' + L.id})); tx.objectStore('meta').delete('xlsx'); }
+  await txDone(tx);
+}
+async function deleteList(id) {
+  const keys = (await allItems(id)).map(i => i.id);
+  const tx = db.transaction(['items', 'photos', 'lists', 'meta'], 'readwrite');
+  const ph = tx.objectStore('photos');
+  for (const k of keys) {
+    (await rq(ph.index('byItem').getAllKeys(k))).forEach(pk => ph.delete(pk));
+    tx.objectStore('items').delete(k);
+  }
+  tx.objectStore('lists').delete(id);
+  tx.objectStore('meta').delete('xlsx:' + id);
+  await txDone(tx);
 }
 const getItem = id => rq(db.transaction('items').objectStore('items').get(id));
 async function itemPhotos(id) {
-  const a = await rq(db.transaction('photos').objectStore('photos').index('byItem').getAll(id));
+  const [all, it] = await Promise.all([rq(db.transaction('photos').objectStore('photos').index('byItem').getAll(id)), getItem(id)]);
+  const del = (it && it.del) || {};
+  const a = all.filter(p => !del[p.pid]);
   return a.sort((x, y) => x.ts - y.ts || x.pid - y.pid);
 }
 async function addPhoto(itemId, blob, dmg, seq) {
@@ -526,6 +609,43 @@ async function addPhoto(itemId, blob, dmg, seq) {
   if (dmg) it.d = (it.d || 0) + 1;
   is.put(it);
   await txDone(tx);
+}
+// usunięcie w dwóch krokach: najpierw ukrycie (można cofnąć), po chwili trwałe skasowanie
+async function softDelete(p) {
+  const tx = db.transaction('items', 'readwrite'), is = tx.objectStore('items');
+  const it = await rq(is.get(p.itemId));
+  it.del = it.del || {}; it.del[p.pid] = 1;
+  it.n = Math.max(0, (it.n || 0) - 1);
+  if (p.dmg) it.d = Math.max(0, (it.d || 0) - 1);
+  is.put(it);
+  await txDone(tx);
+}
+async function undoDelete(p) {
+  const tx = db.transaction('items', 'readwrite'), is = tx.objectStore('items');
+  const it = await rq(is.get(p.itemId));
+  if (!it.del || !it.del[p.pid]) return;
+  delete it.del[p.pid];
+  it.n = (it.n || 0) + 1;
+  if (p.dmg) it.d = (it.d || 0) + 1;
+  is.put(it);
+  await txDone(tx);
+}
+async function purgeDeleted(itemId, pid) {
+  try {
+    const tx = db.transaction(['items', 'photos'], 'readwrite'), is = tx.objectStore('items');
+    const its = itemId ? [await rq(is.get(itemId))] : await rq(is.getAll());
+    for (const it of its) {
+      if (!it || !it.del) continue;
+      for (const k of Object.keys(it.del)) {
+        if (pid !== undefined && +k !== pid) continue;
+        tx.objectStore('photos').delete(+k);
+        delete it.del[k];
+        if (it.seqs) delete it.seqs[k];
+      }
+      is.put(it);
+    }
+    await txDone(tx);
+  } catch (e) {}
 }
 async function deletePhoto(p) {
   const tx = db.transaction(['items', 'photos'], 'readwrite');
@@ -579,7 +699,7 @@ function names(item, photos) {
   const w = Math.max(2, String(Math.max(photos.length, ...seqs, 0)).length);
   const used = new Set(seqs), seen = new Set();
   const cnt = {};
-  const base = safe(item.id);
+  const base = safe(num(item));
   let auto = 0;
   return photos.map(p => {
     let n = base;
@@ -641,6 +761,15 @@ async function prep(file) {
 }
 
 let toastT;
+function toastUndo(msg, fn, ms) {
+  const t = $('#toast');
+  t.textContent = msg + ' ';
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = 'Cofnij';
+  b.onclick = () => { clearTimeout(toastT); t.className = ''; fn(); };
+  t.appendChild(b); t.className = 'show act';
+  clearTimeout(toastT); toastT = setTimeout(() => { t.className = ''; }, ms);
+}
 function toast(msg, err) {
   const t = $('#toast');
   t.textContent = msg; t.className = 'show' + (err ? ' err' : '');
@@ -660,22 +789,25 @@ async function askPersist() {
   try { if (navigator.storage && navigator.storage.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch (e) {}
 }
 const infoText = it => Object.values(it.info || {}).filter(Boolean).join(' · ');
+const hasNotes = it => !!(it.notes || '').trim();
+const signProblems = it => [1, 2, 3].filter(k => { const g = (it.signs || {})[k] || {}; return g.has === 'n' || (g.has !== 'n' && g.lit === 'n'); }).length;
 
-let items = [], shown = 150;
-async function refreshList() { items = await allItems(); renderList(); renderStats(); updateBackupWarn(); }
+let items = [], shown = 150, curList = null;
+async function refreshList() { items = await allItems(curList); renderList(); renderStats(); }
 function filtered() {
   const q = $('#q').value.trim().toLowerCase(), f = $('#fStatus').value;
   return items.filter(it =>
-    (f === 'all' || (f === 'todo' && !it.n) || (f === 'done' && it.n) || (f === 'dmg' && it.d)) &&
-    (!q || it.id.toLowerCase().includes(q) || infoText(it).toLowerCase().includes(q)));
+    (f === 'all' || (f === 'todo' && !it.n) || (f === 'done' && it.n) || (f === 'dmg' && it.d) || (f === 'notes' && hasNotes(it)) || (f === 'sign' && signProblems(it))) &&
+    (!q || num(it).toLowerCase().includes(q) || infoText(it).toLowerCase().includes(q) || (it.notes || '').toLowerCase().includes(q) ||
+      Object.values(it.signNames || {}).some(v => String(v).toLowerCase().includes(q))));
 }
 function renderList() {
   const fl = filtered();
   $('#list').innerHTML = fl.slice(0, shown).map(it => `
     <li><a href="#/item/${encodeURIComponent(it.id)}" class="${it.d ? 'hasdmg' : it.n ? 'done' : ''}">
       <i class="dot"></i>
-      <span class="txt"><b>${esc(it.id)}</b><small>${esc(infoText(it)) || 'bez dodatkowych danych'}</small></span>
-      <span class="badge">${it.n ? it.n + ' zdj.' : 'brak zdjęć'}${it.d ? `<span class="d">${it.d} uszk.</span>` : ''}</span>
+      <span class="txt"><b>${esc(num(it))}</b><small>${esc(infoText(it)) || 'bez dodatkowych danych'}</small></span>
+      <span class="badge">${it.n ? it.n + ' zdj.' : 'brak zdjęć'}${it.d ? `<span class="d">${it.d} uszk.</span>` : ''}${signProblems(it) ? `<span class="d">znak: ${signProblems(it)}</span>` : ''}${hasNotes(it) ? '<span class="t">uwagi</span>' : ''}</span>
       <svg class="i" aria-hidden="true"><use href="#i-chev"/></svg>
     </a></li>`).join('');
   $('#more').classList.toggle('hidden', fl.length <= shown);
@@ -684,11 +816,7 @@ function renderList() {
   $('#filtersBox').classList.toggle('hidden', none);
   $('#stats').classList.toggle('hidden', none);
   em.classList.toggle('hidden', !none && fl.length > 0);
-  em.innerHTML = none ? EMPTY_HTML : '<p class="nothing">Żadna pozycja nie pasuje do wyszukiwania.</p>';
-  if (none) {
-    $('#emptyImport').onclick = () => $('#xlsIn').click();
-    $('#emptyTutor').onclick = openTutorial;
-  }
+  em.innerHTML = none ? '<p class="nothing">Ta lista nie ma jeszcze pozycji. Dotknij „Aktualizuj z Excela”.</p>' : '<p class="nothing">Żadna pozycja nie pasuje do wyszukiwania.</p>';
 }
 const EMPTY_HTML = `<div class="empty">
   <h2>Zacznij od listy bankomatów</h2>
@@ -701,6 +829,42 @@ const EMPTY_HTML = `<div class="empty">
   <div class="toolbar"><button id="emptyImport" class="btn" type="button">Importuj Excel</button><button class="btn soft" type="button" data-tpl>Pobierz wzór Excela</button></div>
   <p class="hint" style="margin-top:14px"><button id="emptyTutor" class="link" type="button">Pokaż samouczek</button></p>
 </div>`;
+async function renderHome() {
+  lists = await allLists();
+  const all = await allItems(), by = {};
+  for (const it of all) { const b = by[it.list] = by[it.list] || {n: 0, ph: 0, d: 0}; b.n++; b.ph += it.n || 0; b.d += it.d || 0; }
+  $('#lists').innerHTML = lists.map(l => {
+    const b = by[l.id] || {n: 0, ph: 0, d: 0};
+    return `<li class="lrow"><a href="#/list/${encodeURIComponent(l.id)}" class="${b.d ? 'hasdmg' : b.ph ? 'done' : ''}"><i class="dot"></i>` +
+      `<span class="txt"><b>${esc(l.name)}</b><small>${b.n} pozycji · ${b.ph} zdjęć · import ${new Date(l.updated || l.created).toLocaleDateString('pl-PL')}</small></span>` +
+      `<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></a>` +
+      `<button class="ldel" type="button" data-id="${esc(l.id)}" aria-label="Usuń listę ${esc(l.name)}"><svg class="i"><use href="#i-trash"/></svg></button></li>`;
+  }).join('');
+  const none = !lists.length;
+  $('#homeEmpty').classList.toggle('hidden', !none);
+  $('#homeEmpty').innerHTML = none ? EMPTY_HTML : '';
+  if (none) {
+    $('#emptyImport').onclick = () => { importTarget = ''; $('#xlsIn').click(); };
+    $('#emptyTutor').onclick = openTutorial;
+  }
+  updateBackupWarn();
+}
+$('#lists').addEventListener('click', async e => {
+  const b = e.target.closest('.ldel'); if (!b) return;
+  const id = b.dataset.id, L = lists.find(l => l.id === id); if (!L) return;
+  const its = await allItems(id), ph = its.reduce((x, i) => x + (i.n || 0), 0);
+  let pend = 0;
+  for (const it of its) pend += (await itemPhotos(it.id)).filter(p => p.ts > (cfg.lastExport || 0)).length;
+  const base = `Usunąć listę „${L.name}”?\nPozycje: ${its.length}, zdjęcia: ${ph}.`;
+  if (ph) {
+    const ans = prompt(base + (pend ? `\n\nUWAGA: ${pend} zdjęć nie ma jeszcze w żadnym eksporcie ZIP.` : '') +
+      '\nZdjęcia zostaną usunięte z telefonu, tego nie da się cofnąć.\n\nWpisz USUŃ, aby potwierdzić:');
+    if ((ans || '').trim().toUpperCase() !== 'USUŃ') return;
+  } else if (!confirm(base + '\nTego nie da się cofnąć.')) return;
+  busy(true, 'Usuwanie listy…');
+  try { await deleteList(id); busy(false); toast('Usunięto listę'); await renderHome(); }
+  catch (err) { busy(false); toast('Nie udało się usunąć: ' + err.message, true); }
+});
 function renderStats() {
   const done = items.filter(i => i.n).length;
   const ph = items.reduce((s, i) => s + (i.n || 0), 0), dm = items.reduce((s, i) => s + (i.d || 0), 0);
@@ -736,6 +900,7 @@ function updateNextName() {
   const nx = {dmg, blob: {type: 'image/jpeg'}}, sq = seqVal();
   if (sq !== undefined) nx.seq = sq;
   const all = names(cur, [...curPhotos, nx]);
+  $('#seqSum').textContent = $('#seqSel').selectedOptions[0] ? $('#seqSel').selectedOptions[0].textContent.replace(/ \(.*\)/, '') : '';
   $('#nextName').innerHTML = `Następne zdjęcie dostanie nazwę <span class="mono">${esc(all[all.length - 1])}</span>`;
   $('#dmgHelp').textContent = dmg
     ? `Rodzaj ${dmg}: ${dmgName(dmg)}. Nazwa pliku będzie zawierać słowo „${dmgSlug(dmg)}” i numer kolejnego takiego zdjęcia w tej pozycji.`
@@ -749,7 +914,17 @@ const SIGN_OPT = '<option value="">—</option><option value="y">Tak</option><op
 $('#signs').innerHTML = [1, 2, 3].map(k => `<div class="sign"><div class="sname"><b>Znak ${k}</b><span data-n="${k}"></span></div>` +
   `<label>Czy jest?<select data-s="${k}" data-f="has">${SIGN_OPT}</select></label>` +
   `<label>Czy działa?<select data-s="${k}" data-f="lit">${SIGN_OPT}</select></label></div>`).join('');
+function notesSummary(it) {
+  const p = [];
+  if (hasNotes(it)) p.push('uwagi');
+  const n = [1, 2, 3].filter(k => { const g = (it.signs || {})[k] || {}; return g.has || g.lit; }).length;
+  if (n) p.push(n + ' z 3 znaków');
+  const pr = signProblems(it);
+  if (pr) p.push('problem: ' + pr);
+  return p.join(' · ');
+}
 function fillFields(it) {
+  $('#notesSum').textContent = notesSummary(it);
   document.querySelectorAll('#signs [data-n]').forEach(e => { e.textContent = ((it.signNames || {})[e.dataset.n] || ''); });
   $('#itNotes').value = it.notes || '';
   document.querySelectorAll('#signs select').forEach(sel => { sel.value = ((it.signs || {})[sel.dataset.s] || {})[sel.dataset.f] || ''; });
@@ -774,7 +949,7 @@ function saveFields(now) {
       it.notes = notes; it.signs = signs;
       st.put(it);
       await txDone(tx);
-      if (cur && cur.id === id) { cur.notes = notes; cur.signs = signs; }
+      if (cur && cur.id === id) { cur.notes = notes; cur.signs = signs; $('#notesSum').textContent = notesSummary(cur); }
     } catch (err) { toast('Nie udało się zapisać uwag: ' + err.message, true); }
   };
   if (now) return run();
@@ -791,6 +966,18 @@ document.querySelectorAll('dialog > form.dlg').forEach(f => {
   };
   f.prepend(b);
 });
+$('#notesCard').open = !!cfg.openNotes;
+$('#notesCard').addEventListener('toggle', () => { cfg.openNotes = $('#notesCard').open; saveCfg(); });
+function renderChips() {
+  $('#noteChips').innerHTML = (cfg.noteTpls || []).map((t, i) => `<button type="button" data-i="${i}">${esc(t)}</button>`).join('');
+}
+$('#noteChips').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const t = cfg.noteTpls[+b.dataset.i], ta = $('#itNotes'), cur0 = ta.value.trim();
+  ta.value = cur0 ? cur0.replace(/[;.]\s*$/, '') + '; ' + t : t;
+  ta.dispatchEvent(new Event('input'));
+});
+renderChips();
 $('#itNotes').addEventListener('input', () => saveFields());
 $('#signs').addEventListener('change', () => { syncSigns(); saveFields(true); });
 addEventListener('pagehide', () => saveFields(true));
@@ -799,11 +986,11 @@ async function showItem(id) {
   if (!it) { location.hash = ''; return; }
   const changed = !cur || cur.id !== it.id;
   cur = it;
-  $('#title').textContent = it.id;
+  $('#title').textContent = num(it);
   const inf = Object.entries(it.info || {}).filter(([, v]) => v);
   $('#itemInfo').innerHTML = inf.length
     ? inf.map(([k, v]) => `<div><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('')
-    : `<div><span class="k">Numer</span><span class="v">${esc(it.id)}</span></div>`;
+    : `<div><span class="k">Numer</span><span class="v">${esc(num(it))}</span></div>`;
   fillFields(it);
   if (changed) { $('#dmgOn').checked = false; fillSeqSelect(); updateCamBtn(); window.scrollTo(0, 0); }
   const idx = items.findIndex(i => i.id === it.id);
@@ -850,9 +1037,15 @@ async function renderGrid() {
       catch (err) { toast(err.message, true); }
     };
     f.querySelector('button').onclick = async () => {
-      if (!confirm(`Usunąć zdjęcie ${nm[i]}?\nNastępne zdjęcia zmienią numerację.`)) return;
-      try { await deletePhoto(p); cur = await getItem(cur.id); await renderGrid(); toast('Usunięto zdjęcie'); }
-      catch (err) { toast(err.message, true); }
+      try {
+        await softDelete(p); cur = await getItem(cur.id); await renderGrid();
+        const id = p.itemId;
+        toastUndo(`Usunięto ${nm[i]}.`, async () => {
+          try { await undoDelete(p); if (cur && cur.id === id) { cur = await getItem(id); await renderGrid(); } toast('Przywrócono zdjęcie'); }
+          catch (err) { toast(err.message, true); }
+        }, 7000);
+        setTimeout(() => purgeDeleted(id, p.pid), 8000);
+      } catch (err) { toast(err.message, true); }
     };
     g.appendChild(f);
   });
@@ -886,6 +1079,8 @@ async function handleFiles(input) {
   if (ok) {
     const nm = names(cur, curPhotos);
     toast(ok === 1 ? 'Zapisano ' + nm[nm.length - 1] : `Zapisano ${ok} zdjęć`);
+    const pend = await countSince(cfg.lastExport || 0);
+    if (Math.floor(pend / 50) > Math.floor((pend - ok) / 50)) setTimeout(() => toast(`${Math.floor(pend / 50) * 50} zdjęć czeka na kopię. Zrób Eksport ZIP.`, true), 2700);
     askPersist();
   }
 }
@@ -895,32 +1090,73 @@ function go(delta) {
   const idx = items.findIndex(i => i.id === cur.id) + delta;
   if (items[idx]) location.replace('#/item/' + encodeURIComponent(items[idx].id));
 }
+let sw = null;
+const iv = $('#itemView');
+iv.addEventListener('touchstart', e => {
+  const t = e.touches[0];
+  sw = e.touches.length === 1 && t.clientX > 28 && t.clientX < innerWidth - 28 && !e.target.closest('textarea, input, select, #grid figure img, dialog')
+    ? {x: t.clientX, y: t.clientY, t: Date.now()} : null;
+}, {passive: true});
+iv.addEventListener('touchend', e => {
+  if (!sw) return;
+  const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y, dt = Date.now() - sw.t;
+  sw = null;
+  if (Math.abs(dx) > 90 && Math.abs(dx) > Math.abs(dy) * 2.2 && dt < 700) go(dx < 0 ? 1 : -1);
+}, {passive: true});
+iv.addEventListener('touchcancel', () => { sw = null; }, {passive: true});
 $('#prevBtn').addEventListener('click', () => go(-1));
 $('#nextBtn').addEventListener('click', () => go(1));
 $('#backBtn').addEventListener('click', () => {
-  if (cameFromList) history.back(); else location.hash = '';
+  const target = curView === 'item' ? '#/list/' + encodeURIComponent(curList) : '';
+  if (prevHash === target) history.back(); else location.hash = target;
 });
 
-let onList = false, cameFromList = false;
+let listScroll = 0, cameFromItem = false, curView = 'home', prevHash = null, thisHash = null;
 async function route() {
-  const m = location.hash.match(/^#\/item\/(.+)$/);
-  if (m) { if (onList) cameFromList = true; } else cameFromList = false;
-  onList = !m;
-  $('#listView').classList.toggle('hidden', !!m);
-  $('#itemView').classList.toggle('hidden', !m);
-  $('#backBtn').classList.toggle('hidden', !m);
-  if (m) {
-    if (!items.length) items = await allItems();
-    await showItem(decodeURIComponent(m[1]));
-  } else {
-    cur = null; urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
-    $('#title').textContent = 'Foto ATM';
+  prevHash = thisHash; thisHash = location.hash;
+  const mi = location.hash.match(/^#\/item\/(.+)$/), ml = location.hash.match(/^#\/list\/(.+)$/);
+  const view = mi ? 'item' : ml ? 'list' : 'home';
+  if (view === 'item' && curView === 'list') listScroll = window.scrollY;
+  curView = view;
+  $('#homeView').classList.toggle('hidden', view !== 'home');
+  $('#listView').classList.toggle('hidden', view !== 'list');
+  $('#itemView').classList.toggle('hidden', view !== 'item');
+  $('#backBtn').classList.toggle('hidden', view === 'home');
+  const saveLast = () => { try { localStorage.setItem('atmLast', JSON.stringify({h: location.hash, t: Date.now()})); } catch (e) {} };
+  if (view === 'item') {
+    const key = decodeURIComponent(mi[1]);
+    if (!items.some(i => i.id === key)) {
+      const it0 = await getItem(key);
+      if (!it0) { location.hash = ''; return; }
+      curList = it0.list; items = await allItems(curList);
+    }
+    saveLast(); cameFromItem = true;
+    await showItem(key);
+  } else if (view === 'list') {
+    const id = decodeURIComponent(ml[1]);
+    lists = await allLists();
+    const L = lists.find(l => l.id === id);
+    if (!L) { location.hash = ''; return; }
+    if (curList !== id) { $('#q').value = ''; $('#fStatus').value = 'all'; shown = 150; }
+    curList = id; cur = null; urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
+    $('#title').textContent = L.name;
+    saveLast();
     await refreshList();
+    if (cameFromItem) { cameFromItem = false; window.scrollTo(0, listScroll); } else window.scrollTo(0, 0);
+  } else {
+    cur = null; curList = null; items = []; urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
+    $('#title').textContent = 'Foto ATM';
+    try { localStorage.removeItem('atmLast'); } catch (e) {}
+    cameFromItem = false;
+    await renderHome();
   }
 }
 window.addEventListener('hashchange', route);
 
-let wb = null, wbBuf = null, wbName = '';
+let wb = null, wbBuf = null, wbName = '', importTarget = '', lists = [];
+$('#importBtn').addEventListener('click', () => { importTarget = ''; $('#xlsIn').click(); });
+$('#importListBtn').addEventListener('click', () => { importTarget = curList || ''; $('#xlsIn').click(); });
+$('#imTarget').addEventListener('change', () => $('#imNameBox').classList.toggle('hidden', !!$('#imTarget').value));
 function sheetRows(name) {
   const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], {header: 1, raw: false, defval: ''});
   return rows.map(r => r.map(v => String(v ?? '').trim()));
@@ -978,6 +1214,13 @@ $('#xlsIn').addEventListener('change', async e => {
     wb = XLSX.read(wbBuf, {type: 'array'});
   } catch (err) { busy(false); toast('Nie można odczytać pliku: ' + err.message, true); return; }
   busy(false);
+  lists = await allLists();
+  const base = f.name.replace(/\.[^.]+$/, '');
+  const same = lists.find(l => l.name.toLowerCase() === base.toLowerCase());
+  const pre = importTarget || (same ? same.id : '');
+  $('#imTarget').innerHTML = '<option value="">Nowa lista</option>' + lists.map(l => `<option value="${esc(l.id)}"${l.id === pre ? ' selected' : ''}>Uaktualnij: ${esc(l.name)}</option>`).join('');
+  $('#imName').value = base;
+  $('#imNameBox').classList.toggle('hidden', !!pre);
   $('#imSheet').innerHTML = wb.SheetNames.map(n => `<option>${esc(n)}</option>`).join('');
   imRender(false);
   $('#importDlg').returnValue = '';
@@ -994,12 +1237,17 @@ $('#importDlg').addEventListener('close', async () => {
   cfg.keyLabel = labels[key]; cfg.infoLabels = infoIdx.map(c => labels[c]); saveCfg();
   busy(true, 'Importowanie…');
   try {
-    items = await allItems();
-    const existing = new Map(items.map(i => [i.id, i]));
+    lists = await allLists();
+    let L = lists.find(l => l.id === $('#imTarget').value);
+    if (L) L.updated = Date.now();
+    else L = {id: 'l' + Date.now().toString(36), name: $('#imName').value.trim() || 'Lista', created: Date.now(), updated: Date.now()};
+    items = await allItems(L.id);
+    const existing = new Map(items.map(i => [num(i), i]));
     let order = items.reduce((m, i) => Math.max(m, i.order), -1);
     const seen = new Set(), dup = new Set();
     let added = 0, upd = 0, noKey = 0;
-    const tx = db.transaction('items', 'readwrite'), st = tx.objectStore('items');
+    const tx = db.transaction(['items', 'lists'], 'readwrite'), st = tx.objectStore('items');
+    tx.objectStore('lists').put(L);
     for (const r of hdr ? rows.slice(1) : rows) {
       const id = r[key] || '';
       if (!id) { if (r.some(Boolean)) noKey++; continue; }
@@ -1011,31 +1259,36 @@ $('#importDlg').addEventListener('close', async () => {
       for (const k in signIdx) signNames[k] = r[signIdx[k]] || '';
       const ex = existing.get(id);
       if (ex) { ex.info = info; ex.signNames = signNames; st.put(ex); upd++; }
-      else { st.put({id, info, signNames, order: ++order, n: 0, d: 0}); added++; }
+      else { st.put({id: L.id + '|' + id, num: id, list: L.id, info, signNames, order: ++order, n: 0, d: 0}); added++; }
     }
     await txDone(tx);
     try {
       const mt = db.transaction('meta', 'readwrite');
-      mt.objectStore('meta').put({k: 'xlsx', buf: wbBuf, name: wbName, sheet: $('#imSheet').value, hdr, key, signCols: signIdx});
+      mt.objectStore('meta').put({k: 'xlsx:' + L.id, buf: wbBuf, name: wbName, sheet: $('#imSheet').value, hdr, key, signCols: signIdx});
       await txDone(mt);
     } catch (e) { toast('Nie zapisano oryginału Excela, eksport Excela będzie niedostępny', true); }
     wb = null;
     busy(false);
-    await refreshList();
     askPersist();
     let msg = `Import zakończony.\nNowe pozycje: ${added}\nZaktualizowane (zdjęcia zachowane): ${upd}`;
     if (noKey) msg += `\nPominięte wiersze bez numeru: ${noKey}`;
     if (dup.size) msg += `\nPowtórzone numery (pominięte): ${dup.size}\n` + [...dup].slice(0, 15).join(', ') + (dup.size > 15 ? '…' : '');
     alert(msg);
+    if (curView === 'list' && curList === L.id) await refreshList(); else location.hash = '#/list/' + encodeURIComponent(L.id);
   } catch (err) { busy(false); toast('Błąd importu: ' + err.message, true); }
 });
 
 let exporting = false;
-$('#exportBtn').addEventListener('click', async () => {
-  items = await allItems();
-  const ph = items.reduce((s, i) => s + (i.n || 0), 0);
+async function updateExSum() {
+  const its = await allItems($('#exScope').value || undefined);
+  const ph = its.reduce((x, i) => x + (i.n || 0), 0);
   const nw = await countSince(cfg.lastExport || 0);
-  $('#exSum').textContent = `${ph} zdjęć w ${items.filter(i => i.n).length} pozycjach. Od ostatniego eksportu: ${nw}.`;
+  $('#exSum').textContent = `${ph} zdjęć w ${its.filter(i => i.n).length} pozycjach. Od ostatniego eksportu (wszystkie listy): ${nw}.`;
+}
+async function openExport(scope) {
+  lists = await allLists();
+  $('#exScope').innerHTML = '<option value="">wszystkie listy</option>' + lists.map(l => `<option value="${esc(l.id)}"${l.id === scope ? ' selected' : ''}>${esc(l.name)}</option>`).join('');
+  await updateExSum();
   $('#exStruct').value = cfg.structure;
   $('#exPart').value = cfg.partMB;
   $('#exNumFolder').checked = !!cfg.numFolder;
@@ -1044,7 +1297,10 @@ $('#exportBtn').addEventListener('click', async () => {
   $('#exProg').classList.add('hidden');
   $('#exGo').disabled = false;
   $('#exportDlg').showModal();
-});
+}
+$('#exScope').addEventListener('change', updateExSum);
+$('#exportBtn').addEventListener('click', () => openExport(''));
+$('#exportListBtn').addEventListener('click', () => openExport(curList || ''));
 $('#exportDlg').addEventListener('cancel', e => { if (exporting) e.preventDefault(); });
 $('#exGo').addEventListener('click', async () => {
   cfg.structure = $('#exStruct').value;
@@ -1054,7 +1310,7 @@ $('#exGo').addEventListener('click', async () => {
   exporting = true;
   $('#exGo').disabled = $('#exClose').disabled = true;
   $('#exProg').classList.remove('hidden');
-  try { await doExport($('#exOnlyNew').checked ? cfg.lastExport : 0); }
+  try { await doExport($('#exOnlyNew').checked ? cfg.lastExport : 0, $('#exScope').value); }
   catch (err) { alert('Eksport nie powiódł się: ' + err.message + '\nSpróbuj mniejszego rozmiaru paczki.'); }
   exporting = false;
   $('#exGo').disabled = $('#exClose').disabled = false;
@@ -1063,8 +1319,8 @@ $('#exGo').addEventListener('click', async () => {
 // ---- Eksport Excela: oryginalny plik + uwagi i znaki (edycja XML, żeby zachować formatowanie) ----
 const NS_MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const NS_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-async function buildXlsx() {
-  const meta = await rq(db.transaction('meta').objectStore('meta').get('xlsx'));
+async function buildXlsx(listId) {
+  const meta = await rq(db.transaction('meta').objectStore('meta').get('xlsx:' + listId));
   if (!meta) throw new Error('Brak zapisanego pliku Excel. Zaimportuj plik jeszcze raz (zdjęcia i dane zostaną zachowane).');
   if (new Uint8Array(meta.buf)[0] !== 0x50) throw new Error('Eksport Excela działa tylko dla plików .xlsx (zapisz plik w tym formacie i zaimportuj ponownie).');
   await loadLib('lib/xlsx.full.min.js'); await loadLib('lib/jszip.min.js');
@@ -1080,7 +1336,7 @@ async function buildXlsx() {
     const m = /^znak\s*([123])$/i.exec(txt(range.s.r, c));
     if (m && !(m[1] in signCol)) signCol[m[1]] = c;
   }
-  const byId = new Map((await allItems()).map(i => [i.id, i]));
+  const byId = new Map((await allItems(listId)).map(i => [num(i), i]));
 
   const zip = await JSZip.loadAsync(meta.buf);
   const parse = async path => new DOMParser().parseFromString(await zip.file(path).async('string'), 'application/xml');
@@ -1173,7 +1429,10 @@ $('#exXlsx').addEventListener('click', async () => {
   const ptxt = $('#exProgTxt');
   ptxt.textContent = 'Przygotowanie Excela…';
   try {
-    const {blob, fname, st} = await buildXlsx();
+    lists = await allLists();
+    const scope = $('#exScope').value || (lists.length === 1 ? lists[0].id : '');
+    if (!scope) throw new Error('Wybierz listę w polu „Zakres”, z której chcesz wyeksportować Excel.');
+    const {blob, fname, st} = await buildXlsx(scope);
     let msg = `Excel gotowy: uwagi w ${st.notes} wierszach, wyczyszczone znaki: ${st.removed}, na żółto: ${st.yellow}.`;
     if (st.noCols.length === 3) msg += ' Uwaga: nie wskazano kolumn znaków przy imporcie, znaki pominięto.';
     else if (st.noCols.length) msg += ` Uwaga: nie wskazano kolumn dla znaków: ${st.noCols.join(', ')}.`;
@@ -1191,12 +1450,15 @@ function download(blob, name) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
-async function doExport(since) {
+async function doExport(since, scope) {
   const prog = $('#exProg progress'), ptxt = $('#exProgTxt');
   ptxt.textContent = 'Przygotowanie listy…';
   await loadLib('lib/jszip.min.js');
+  await purgeDeleted();
   const started = Date.now();
-  const its = (await allItems()).filter(i => i.n);
+  const its = (await allItems(scope || undefined)).filter(i => i.n);
+  const ls = await allLists(), multi = !scope && ls.length > 1;
+  const lname = id => safe((ls.find(l => l.id === id) || {}).name || 'lista');
   const groups = [], infoKeys = [];
   for (const it of its) {
     Object.keys(it.info || {}).forEach(k => { if (!infoKeys.includes(k)) infoKeys.push(k); });
@@ -1216,16 +1478,17 @@ async function doExport(since) {
     }
   }
   const base = 'ATM-foto_' + stamp(new Date());
-  const hdr = ['plik', 'folder', 'numer_glowny', 'nr_zdjecia', 'uszkodzenie', 'nr_rodzaju', 'rodzaj_uszkodzenia', 'data_zdjecia', 'rozmiar_kB', ...infoKeys];
+  const hdr = ['plik', 'folder', 'lista', 'numer_glowny', 'nr_zdjecia', 'uszkodzenie', 'nr_rodzaju', 'rodzaj_uszkodzenia', 'data_zdjecia', 'rozmiar_kB', ...infoKeys];
   for (let pi = 0; pi < parts.length; pi++) {
     const zip = new JSZip(), used = new Set(), lines = [hdr.map(csvCell).join(';')];
     for (const e of parts[pi]) {
-      const folder = cfg.numFolder && e.bare ? 'Numery' : cfg.structure === 'folders' ? safe(e.it.id) : '';
+      const folder = (multi ? lname(e.it.list) + '/' : '') + (cfg.numFolder && e.bare ? 'Numery' : cfg.structure === 'folders' ? safe(num(e.it)) : '');
+      const lstName = (ls.find(l => l.id === e.it.list) || {}).name || '';
       let path = (folder ? folder + '/' : '') + e.name, k = 2;
       while (used.has(path.toLowerCase())) path = path.replace(/(~\d+)?(\.\w+)$/, `~${k++}$2`);
       used.add(path.toLowerCase());
       zip.file(path, e.p.blob, {binary: true, date: new Date(e.p.ts)});
-      lines.push([path.split('/').pop(), folder, e.it.id, e.nr, e.p.dmg ? 'TAK' : 'NIE', e.p.dmg || '', dmgName(e.p.dmg),
+      lines.push([path.split('/').pop(), folder, lstName, num(e.it), e.nr, e.p.dmg ? 'TAK' : 'NIE', e.p.dmg || '', dmgName(e.p.dmg),
         new Date(e.p.ts).toLocaleString('pl-PL'), Math.round(e.p.blob.size / 1024),
         ...infoKeys.map(k2 => (e.it.info || {})[k2] || '')].map(csvCell).join(';'));
     }
@@ -1274,6 +1537,7 @@ $('#settingsBtn').addEventListener('click', async () => {
   $('#stMax').value = String(cfg.maxDim);
   $('#stQ').value = String(cfg.quality);
   $('#stDmg').value = cfg.dmgTypes.join('\n');
+  $('#stNotes').value = (cfg.noteTpls || []).join('\n');
   $('#stStorage').textContent = '';
   $('#stVer').textContent = 'Wersja aplikacji: ' + APP_VERSION;
   $('#settingsDlg').returnValue = '';
@@ -1304,6 +1568,8 @@ $('#settingsDlg').addEventListener('close', () => {
   cfg.quality = +$('#stQ').value;
   const t = $('#stDmg').value.split('\n').map(s => s.trim()).filter(Boolean);
   cfg.dmgTypes = t.length ? t : DEF.dmgTypes.slice();
+  cfg.noteTpls = $('#stNotes').value.split('\n').map(x => x.trim()).filter(Boolean);
+  renderChips();
   saveCfg();
   fillDmgSelect(); updateCamBtn();
   if (cur) renderGrid();
@@ -1312,14 +1578,14 @@ $('#settingsDlg').addEventListener('close', () => {
 $('#stWipe').addEventListener('click', async () => {
   const ans = prompt('Usunięcie wszystkich pozycji i zdjęć z tego urządzenia jest nieodwracalne.\nUpewnij się, że masz eksport ZIP.\n\nWpisz USUŃ, aby potwierdzić:');
   if ((ans || '').trim().toUpperCase() !== 'USUŃ') return;
-  const tx = db.transaction(['items', 'photos'], 'readwrite');
-  tx.objectStore('items').clear(); tx.objectStore('photos').clear();
+  const tx = db.transaction(['items', 'photos', 'lists'], 'readwrite');
+  tx.objectStore('items').clear(); tx.objectStore('photos').clear(); tx.objectStore('lists').clear();
   try { db.transaction('meta', 'readwrite').objectStore('meta').clear(); } catch (e) {}
   await txDone(tx);
   cfg.lastExport = 0; saveCfg();
   $('#settingsDlg').close();
   location.hash = '';
-  await refreshList();
+  await route();
   toast('Usunięto wszystkie dane');
 });
 
@@ -1410,7 +1676,12 @@ document.addEventListener('click', e => { if (e.target.closest('[data-tpl]')) ge
   try { db = await openDB(); }
   catch (e) { document.querySelector('main').innerHTML = '<p class="nothing">Ta przeglądarka nie pozwala zapisywać danych (IndexedDB). Otwórz aplikację w Chrome, poza trybem incognito.</p>'; return; }
   fillDmgSelect();
-  items = await allItems();
+  await migrateLists();
+  await purgeDeleted();
+  try {
+    const last = JSON.parse(localStorage.getItem('atmLast') || 'null');
+    if (!location.hash && last && Date.now() - last.t < 12 * 3600e3 && /^#\/(item|list)\//.test(last.h)) location.replace(last.h);
+  } catch (e) {}
   await route();
   if (!tutorialSeen()) openTutorial();
   initPwa();
