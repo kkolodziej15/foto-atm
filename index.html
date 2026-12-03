@@ -133,8 +133,10 @@ textarea{width:100%;min-height:140px;border-radius:var(--radius-card);padding:12
 .notes textarea{width:100%;box-sizing:border-box;margin-top:6px;padding:10px 12px;font:inherit;font-size:16px;color:inherit;background:var(--card-2);border:1px solid var(--field);border-radius:var(--radius-md);resize:vertical}
 .exxls{display:grid;gap:6px}
 .signs{display:grid;gap:10px}
-.sign{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px;align-items:end}
-.sign b{align-self:center;font-weight:500}
+.sign{display:grid;grid-template-columns:minmax(84px,1fr) 1.2fr 1.2fr;gap:8px;align-items:end}
+.sname{align-self:center;min-width:0}
+.sname b{font-weight:500;display:block}
+.sname span{display:block;margin-top:2px;font-size:13px;line-height:1.3;color:var(--ink-muted);overflow-wrap:anywhere}
 .sign label{display:grid;gap:4px;font-size:13px;color:var(--ink-muted)}
 .sign select{min-height:44px;font-size:16px}
 .sign select:disabled{opacity:.4}
@@ -462,7 +464,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.8';
 const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const DEF = {maxDim: 2048, quality: 0.85, structure: 'folders', partMB: IOS ? 200 : 400,
@@ -738,10 +740,11 @@ $('#dmgOn').addEventListener('change', updateCamBtn);
 $('#dmgType').addEventListener('change', () => { $('#dmgOn').checked = true; updateCamBtn(); });
 
 const SIGN_OPT = '<option value="">—</option><option value="y">Tak</option><option value="n">Nie</option>';
-$('#signs').innerHTML = [1, 2, 3].map(k => `<div class="sign"><b>Znak ${k}</b>` +
+$('#signs').innerHTML = [1, 2, 3].map(k => `<div class="sign"><div class="sname"><b>Znak ${k}</b><span data-n="${k}"></span></div>` +
   `<label>Czy jest?<select data-s="${k}" data-f="has">${SIGN_OPT}</select></label>` +
   `<label>Czy działa?<select data-s="${k}" data-f="lit">${SIGN_OPT}</select></label></div>`).join('');
 function fillFields(it) {
+  document.querySelectorAll('#signs [data-n]').forEach(e => { e.textContent = ((it.signNames || {})[e.dataset.n] || ''); });
   $('#itNotes').value = it.notes || '';
   document.querySelectorAll('#signs select').forEach(sel => { sel.value = ((it.signs || {})[sel.dataset.s] || {})[sel.dataset.f] || ''; });
   syncSigns();
@@ -968,6 +971,8 @@ $('#importDlg').addEventListener('close', async () => {
   const {rows, hdr, labels} = imState();
   const key = +$('#imKey').value;
   const infoIdx = [...document.querySelectorAll('#imInfo input:checked')].map(i => +i.value).filter(c => c !== key);
+  const signIdx = {};
+  if (hdr) labels.forEach((l, c) => { const m = /^znak\s*([123])$/i.exec(l.trim()); if (m && !(m[1] in signIdx)) signIdx[m[1]] = c; });
   cfg.keyLabel = labels[key]; cfg.infoLabels = infoIdx.map(c => labels[c]); saveCfg();
   busy(true, 'Importowanie…');
   try {
@@ -984,9 +989,11 @@ $('#importDlg').addEventListener('close', async () => {
       seen.add(id);
       const info = {};
       infoIdx.forEach(c => { info[labels[c]] = r[c] || ''; });
+      const signNames = {};
+      for (const k in signIdx) signNames[k] = r[signIdx[k]] || '';
       const ex = existing.get(id);
-      if (ex) { ex.info = info; st.put(ex); upd++; }
-      else { st.put({id, info, order: ++order, n: 0, d: 0}); added++; }
+      if (ex) { ex.info = info; ex.signNames = signNames; st.put(ex); upd++; }
+      else { st.put({id, info, signNames, order: ++order, n: 0, d: 0}); added++; }
     }
     await txDone(tx);
     try {

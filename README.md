@@ -43,7 +43,7 @@ Wszystkie pliki są statyczne, więc wystarczy dowolny hosting z HTTPS. Bez HTTP
 
 ### Aktualizacje
 
-Po każdej zmianie plików zmień wersję cache w `sw.js` (`atm-foto-v11` → `atm-foto-v12`, a w `index.html` numer `APP_VERSION`). Telefony pokażą wtedy pasek „Dostępna nowa wersja”, a po dotknięciu „Odśwież” wczytają nową.
+Po każdej zmianie plików zmień wersję cache w `sw.js` (`atm-foto-v12` → `atm-foto-v13`, a w `index.html` numer `APP_VERSION`). Telefony pokażą wtedy pasek „Dostępna nowa wersja”, a po dotknięciu „Odśwież” wczytają nową.
 
 ## Pliki
 
