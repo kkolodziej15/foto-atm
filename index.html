@@ -327,6 +327,7 @@ progress{width:100%;height:10px;accent-color:var(--accent)}
       <input type="number" id="exPart" min="50" max="4000" step="50">
       <span class="hint">Gdy zdjęć jest dużo, powstanie kilka mniejszych paczek. Słabszy telefon radzi sobie z nimi lepiej.</span>
     </label>
+    <label class="chk"><input type="checkbox" id="exNumFolder">Zdjęcia oznaczone „Sam numer” w osobnym folderze „Numery”</label>
     <label class="chk"><input type="checkbox" id="exOnlyNew">Tylko zdjęcia zrobione od ostatniego eksportu</label>
     <div id="exProg" class="hidden"><progress max="100" value="0"></progress><p class="hint" id="exProgTxt"></p><div id="exShare" class="shares"></div></div>
     <div class="actions">
@@ -437,7 +438,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const APP_VERSION = '1.4';
+const APP_VERSION = '1.5';
 const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const DEF = {maxDim: 2048, quality: 0.85, structure: 'folders', partMB: IOS ? 200 : 400,
@@ -533,8 +534,12 @@ function ext(b) {
   const t = (b && b.type) || '';
   return t.includes('png') ? '.png' : t.includes('webp') ? '.webp' : t.includes('hei') ? '.heic' : '.jpg';
 }
+function photoSeq(item, p) {
+  const o = item.seqs;
+  return o && p.pid !== undefined && p.pid in o ? (o[p.pid] === null ? undefined : o[p.pid]) : p.seq;
+}
 function names(item, photos) {
-  const sq = p => { const o = item.seqs; return o && p.pid !== undefined && p.pid in o ? (o[p.pid] === null ? undefined : o[p.pid]) : p.seq; };
+  const sq = p => photoSeq(item, p);
   const seqs = photos.map(sq).filter(q => q > 0);
   const w = Math.max(2, String(Math.max(photos.length, ...seqs, 0)).length);
   const used = new Set(seqs), seen = new Set();
@@ -927,6 +932,7 @@ $('#exportBtn').addEventListener('click', async () => {
   $('#exSum').textContent = `${ph} zdjęć w ${items.filter(i => i.n).length} pozycjach. Od ostatniego eksportu: ${nw}.`;
   $('#exStruct').value = cfg.structure;
   $('#exPart').value = cfg.partMB;
+  $('#exNumFolder').checked = !!cfg.numFolder;
   $('#exOnlyNew').checked = false;
   $('#exOnlyNew').disabled = !cfg.lastExport;
   $('#exProg').classList.add('hidden');
@@ -937,6 +943,7 @@ $('#exportDlg').addEventListener('cancel', e => { if (exporting) e.preventDefaul
 $('#exGo').addEventListener('click', async () => {
   cfg.structure = $('#exStruct').value;
   cfg.partMB = Math.max(50, +$('#exPart').value || 400);
+  cfg.numFolder = $('#exNumFolder').checked;
   saveCfg();
   exporting = true;
   $('#exGo').disabled = $('#exClose').disabled = true;
@@ -965,7 +972,7 @@ async function doExport(since) {
   for (const it of its) {
     Object.keys(it.info || {}).forEach(k => { if (!infoKeys.includes(k)) infoKeys.push(k); });
     const ps = await itemPhotos(it.id), nm = names(it, ps);
-    const g = ps.map((p, i) => ({it, p, name: nm[i], nr: i + 1})).filter(e => e.p.ts > since);
+    const g = ps.map((p, i) => ({it, p, name: nm[i], nr: i + 1, bare: photoSeq(it, p) === 0})).filter(e => e.p.ts > since);
     if (g.length) groups.push(g);
   }
   if (!groups.length) { ptxt.textContent = 'Brak zdjęć do eksportu.'; return; }
@@ -984,7 +991,7 @@ async function doExport(since) {
   for (let pi = 0; pi < parts.length; pi++) {
     const zip = new JSZip(), used = new Set(), lines = [hdr.map(csvCell).join(';')];
     for (const e of parts[pi]) {
-      const folder = cfg.structure === 'folders' ? safe(e.it.id) : '';
+      const folder = cfg.numFolder && e.bare ? 'Numery' : cfg.structure === 'folders' ? safe(e.it.id) : '';
       let path = (folder ? folder + '/' : '') + e.name, k = 2;
       while (used.has(path.toLowerCase())) path = path.replace(/(~\d+)?(\.\w+)$/, `~${k++}$2`);
       used.add(path.toLowerCase());
