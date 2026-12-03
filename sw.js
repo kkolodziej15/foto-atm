@@ -1,4 +1,4 @@
-const CACHE = 'atm-foto-v13';
+const CACHE = 'atm-foto-v14';
 const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
   'lib/xlsx.full.min.js', 'lib/jszip.min.js'];
 

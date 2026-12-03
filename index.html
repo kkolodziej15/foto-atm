@@ -470,7 +470,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const APP_VERSION = '1.9';
+const APP_VERSION = '1.10';
 const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const DEF = {maxDim: 2048, quality: 0.85, structure: 'folders', partMB: IOS ? 200 : 400,
@@ -804,7 +804,8 @@ async function showItem(id) {
   $('#itemInfo').innerHTML = inf.length
     ? inf.map(([k, v]) => `<div><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('')
     : `<div><span class="k">Numer</span><span class="v">${esc(it.id)}</span></div>`;
-  if (changed) { fillFields(it); $('#dmgOn').checked = false; fillSeqSelect(); updateCamBtn(); window.scrollTo(0, 0); }
+  fillFields(it);
+  if (changed) { $('#dmgOn').checked = false; fillSeqSelect(); updateCamBtn(); window.scrollTo(0, 0); }
   const idx = items.findIndex(i => i.id === it.id);
   $('#prevBtn').disabled = idx <= 0;
   $('#nextBtn').disabled = idx < 0 || idx >= items.length - 1;
