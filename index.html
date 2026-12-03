@@ -149,6 +149,7 @@ textarea{width:100%;min-height:140px;border-radius:var(--radius-card);padding:12
 .grid img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--card-2);cursor:zoom-in}
 .grid figcaption{padding:8px 10px 4px;font:500 12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--ink);word-break:break-all}
 .grid .row{display:flex;gap:6px;padding:4px 8px 8px}
+.grid .row select.sq{flex:0 0 38%}
 .grid .row select{flex:1;min-height:40px;padding:6px 12px;font-size:13px}
 .grid .row button{display:grid;place-items:center;flex:none;width:40px;height:40px;border:1.5px solid var(--field);border-radius:var(--radius-pill);background:none;color:var(--danger);font-size:18px;cursor:pointer;transition:background .3s}
 .grid .row button:hover{background:var(--danger-bg)}
@@ -268,6 +269,12 @@ progress{width:100%;height:10px;accent-color:var(--accent)}
         <select id="dmgType" aria-label="Rodzaj uszkodzenia"></select>
       </div>
       <p class="hint" id="dmgHelp">Włącz przed zrobieniem zdjęcia, jeśli bankomat jest uszkodzony. Nazwa pliku będzie zawierać rodzaj uszkodzenia.</p>
+    </div>
+    <div class="card dmgbar on" id="seqBar">
+      <div class="row1">
+        <label for="seqSel" style="font-weight:500">Numer w nazwie</label>
+        <select id="seqSel" aria-label="Numer w nazwie pliku"></select>
+      </div>
     </div>
     <div class="shoot">
       <label class="btn big" id="camLbl"><svg class="i"><use href="#i-camera"/></svg><span id="camTxt">Zrób zdjęcie</span><input type="file" id="camIn" accept="image/*" capture="environment" hidden></label>
@@ -466,10 +473,12 @@ async function itemPhotos(id) {
   const a = await rq(db.transaction('photos').objectStore('photos').index('byItem').getAll(id));
   return a.sort((x, y) => x.ts - y.ts || x.pid - y.pid);
 }
-async function addPhoto(itemId, blob, dmg) {
+async function addPhoto(itemId, blob, dmg, seq) {
   const tx = db.transaction(['items', 'photos'], 'readwrite');
   const is = tx.objectStore('items');
-  tx.objectStore('photos').add({itemId, ts: Date.now(), dmg, blob});
+  const rec = {itemId, ts: Date.now(), dmg, blob};
+  if (seq !== undefined) rec.seq = seq;
+  tx.objectStore('photos').add(rec);
   const it = await rq(is.get(itemId));
   it.n = (it.n || 0) + 1;
   if (dmg) it.d = (it.d || 0) + 1;
@@ -484,6 +493,12 @@ async function deletePhoto(p) {
   it.n = Math.max(0, (it.n || 0) - 1);
   if (p.dmg) it.d = Math.max(0, (it.d || 0) - 1);
   is.put(it);
+  await txDone(tx);
+}
+async function setPhotoSeq(p, seq) {
+  if (seq === undefined) delete p.seq; else p.seq = seq;
+  const tx = db.transaction('photos', 'readwrite');
+  tx.objectStore('photos').put(p);
   await txDone(tx);
 }
 async function setPhotoDmg(p, dmg) {
@@ -509,14 +524,31 @@ function ext(b) {
   return t.includes('png') ? '.png' : t.includes('webp') ? '.webp' : t.includes('hei') ? '.heic' : '.jpg';
 }
 function names(item, photos) {
-  const w = Math.max(2, String(photos.length).length);
+  const seqs = photos.map(p => p.seq).filter(q => q > 0);
+  const w = Math.max(2, String(Math.max(photos.length, ...seqs, 0)).length);
+  const used = new Set(seqs), seen = new Set();
   const cnt = {};
   const base = safe(item.id);
-  return photos.map((p, i) => {
-    let n = base + '-' + String(i + 1).padStart(w, '0');
+  let auto = 0;
+  return photos.map(p => {
+    let n = base;
+    if (p.seq === 0) { /* sam numer bankomatu, bez końcówki */ }
+    else if (p.seq > 0) n += '-' + String(p.seq).padStart(w, '0');
+    else { do auto++; while (used.has(auto)); n += '-' + String(auto).padStart(w, '0'); }
     if (p.dmg) { cnt[p.dmg] = (cnt[p.dmg] || 0) + 1; n += '-' + dmgSlug(p.dmg) + '-' + cnt[p.dmg]; }
-    return n + ext(p.blob);
+    const e = ext(p.blob);
+    let f = n, k = 1;
+    while (seen.has(f + e)) f = n + '_' + (++k);
+    seen.add(f + e);
+    return f + e;
   });
+}
+const seqVal = () => { const v = $('#seqSel').value; return v === 'auto' ? undefined : +v; };
+function fillSeqSelect(keep) {
+  const o = ['<option value="auto">Auto (kolejny numer)</option>', '<option value="0">Sam numer (bez końcówki)</option>'];
+  for (let i = 1; i <= 30; i++) o.push(`<option value="${i}">${String(i).padStart(2, '0')}</option>`);
+  $('#seqSel').innerHTML = o.join('');
+  if (keep) $('#seqSel').value = keep;
 }
 function dmgSlug(k) {
   const t = String(dmgName(k)).replace(/ł/g, 'l').replace(/Ł/g, 'L').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -649,12 +681,15 @@ const DMG_HELP = 'Włącz przed zrobieniem zdjęcia, jeśli bankomat jest uszkod
 function updateNextName() {
   if (!cur) return;
   const dmg = $('#dmgOn').checked ? +$('#dmgType').value : 0;
-  const all = names(cur, [...curPhotos, {dmg, blob: {type: 'image/jpeg'}}]);
+  const nx = {dmg, blob: {type: 'image/jpeg'}}, sq = seqVal();
+  if (sq !== undefined) nx.seq = sq;
+  const all = names(cur, [...curPhotos, nx]);
   $('#nextName').innerHTML = `Następne zdjęcie dostanie nazwę <span class="mono">${esc(all[all.length - 1])}</span>`;
   $('#dmgHelp').textContent = dmg
     ? `Rodzaj ${dmg}: ${dmgName(dmg)}. Nazwa pliku będzie zawierać słowo „${dmgSlug(dmg)}” i numer kolejnego takiego zdjęcia w tej pozycji.`
     : DMG_HELP;
 }
+$('#seqSel').addEventListener('change', updateNextName);
 $('#dmgOn').addEventListener('change', updateCamBtn);
 $('#dmgType').addEventListener('change', () => { $('#dmgOn').checked = true; updateCamBtn(); });
 
@@ -668,11 +703,17 @@ async function showItem(id) {
   $('#itemInfo').innerHTML = inf.length
     ? inf.map(([k, v]) => `<div><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('')
     : `<div><span class="k">Numer</span><span class="v">${esc(it.id)}</span></div>`;
-  if (changed) { $('#dmgOn').checked = false; updateCamBtn(); window.scrollTo(0, 0); }
+  if (changed) { $('#dmgOn').checked = false; fillSeqSelect(); updateCamBtn(); window.scrollTo(0, 0); }
   const idx = items.findIndex(i => i.id === it.id);
   $('#prevBtn').disabled = idx <= 0;
   $('#nextBtn').disabled = idx < 0 || idx >= items.length - 1;
   await renderGrid();
+}
+function seqOptions(sel) {
+  let o = `<option value="auto"${sel === undefined ? ' selected' : ''}>Auto</option><option value="0"${sel === 0 ? ' selected' : ''}>Bez nr</option>`;
+  const max = Math.max(30, sel || 0);
+  for (let i = 1; i <= max; i++) o += `<option value="${i}"${sel === i ? ' selected' : ''}>${String(i).padStart(2, '0')}</option>`;
+  return o;
 }
 function dmgOptions(sel) {
   let o = `<option value="0"${sel ? '' : ' selected'}>Zwykłe</option>`;
@@ -691,9 +732,13 @@ async function renderGrid() {
     const f = document.createElement('figure');
     if (p.dmg) f.className = 'dmg';
     f.innerHTML = `<img src="${u}" alt="" loading="lazy"><figcaption>${esc(nm[i])}</figcaption>` +
-      `<div class="row"><select aria-label="Oznaczenie">${dmgOptions(p.dmg)}</select><button type="button" aria-label="Usuń zdjęcie"><svg class="i"><use href="#i-trash"/></svg></button></div>`;
+      `<div class="row"><select class="sq" aria-label="Numer w nazwie">${seqOptions(p.seq)}</select><select class="dm" aria-label="Oznaczenie">${dmgOptions(p.dmg)}</select><button type="button" aria-label="Usuń zdjęcie"><svg class="i"><use href="#i-trash"/></svg></button></div>`;
     f.querySelector('img').onclick = () => { $('#viewImg').src = u; $('#viewName').textContent = nm[i]; $('#viewDlg').showModal(); };
-    f.querySelector('select').onchange = async e => {
+    f.querySelector('select.sq').onchange = async e => {
+      try { await setPhotoSeq(p, e.target.value === 'auto' ? undefined : +e.target.value); await renderGrid(); }
+      catch (err) { toast(err.message, true); }
+    };
+    f.querySelector('select.dm').onchange = async e => {
       try { await setPhotoDmg(p, +e.target.value); cur = await getItem(cur.id); await renderGrid(); }
       catch (err) { toast(err.message, true); }
     };
@@ -712,11 +757,12 @@ async function handleFiles(input) {
   input.value = '';
   if (!cur || !files.length) return;
   const dmg = $('#dmgOn').checked ? +$('#dmgType').value : 0;
+  const sq = seqVal();
   let ok = 0;
   busy(true, 'Zapisywanie…');
   for (const [i, f] of files.entries()) {
     if (files.length > 1) $('#busyTxt').textContent = `Zapisywanie ${i + 1} z ${files.length}…`;
-    try { await addPhoto(cur.id, await prep(f), dmg); ok++; }
+    try { await addPhoto(cur.id, await prep(f), dmg, sq); ok++; }
     catch (err) { toast('Błąd zapisu: ' + err.message, true); }
   }
   busy(false);
